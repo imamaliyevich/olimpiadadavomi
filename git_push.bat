@@ -11,7 +11,7 @@ git add .
 
 echo.
 echo [2/3] Git commit...
-git commit -m "Add webhook mode for web service"
+git commit -m "Fix: Add async support and webhook endpoints"
 
 echo.
 echo [3/3] Git push...
@@ -24,12 +24,11 @@ echo ===================================
 echo.
 echo KEYINGI QADAMLAR:
 echo.
-echo 1. Render Dashboard -^> Settings -^> Environment
-echo    WEBHOOK_URL = https://your-service.onrender.com
+echo 1. Render Dashboard -^> Deploy tugashi kutilsin
 echo.
-echo 2. Deploy tugagandan keyin:
+echo 2. Browser'da oching:
 echo    https://your-service.onrender.com/set-webhook
 echo.
-echo 3. Telegram'da test qiling!
+echo 3. Telegram'da /start yuboring - ishlaydi!
 echo.
 pause
