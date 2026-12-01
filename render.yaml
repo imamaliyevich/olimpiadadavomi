@@ -6,7 +6,7 @@ services:
     region: frankfurt
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: python manage.py runbot
+    startCommand: python web_server.py
     envVars:
       - key: TELEGRAM_BOT_TOKEN
         sync: false
@@ -22,3 +22,5 @@ services:
         value: "False"
       - key: PYTHON_VERSION
         value: "3.11"
+      - key: PORT
+        value: "10000"

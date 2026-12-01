@@ -11,7 +11,7 @@ git add .
 
 echo.
 echo [2/3] Git commit...
-git commit -m "Fix: Python 3.14 asyncio event loop + force Python 3.11"
+git commit -m "Add Flask web server for Render Web Service"
 
 echo.
 echo [3/3] Git push...
