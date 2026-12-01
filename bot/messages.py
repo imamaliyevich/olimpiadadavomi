@@ -1,0 +1,151 @@
+"""
+Bot messages and text templates
+"""
+
+MESSAGES = {
+    'uz': {
+        'welcome': """
+🎓 Assalomu alaykum!
+
+Bu Eljas School xususiy maktabining rasmiy olimpiada boti.
+
+Ushbu bot orqali grantlar yutib olish uchun olimpiadadan ro'yxatdan o'tish kerak.
+
+Davom etish uchun tilni tanlang 👇
+""",
+        'subscription_required': """
+📢 Botdan foydalanish uchun kanalimizga a'zo bo'lishingiz kerak!
+
+Kanalga a'zo bo'lib, "✅ A'zo bo'ldim, tekshirish" tugmasini bosing.
+""",
+        'subscription_confirmed': "✅ Rahmat! Kanalga a'zolik tasdiqlandi. Endi ro'yxatdan o'tishni boshlashingiz mumkin.",
+        'already_registered': "❌ Siz allaqachon ro'yxatdan o'tgansiz. Qayta ro'yxatdan o'tish mumkin emas.",
+        'ask_fullname': "👤 Iltimos, to'liq ism-familiyangizni kiriting:",
+        'ask_grade': "📚 Qaysi sinfda o'qiysiz? Tanlang:",
+        'ask_education_language': "🌐 Ta'lim tilini tanlang:",
+        'ask_school': "🏫 Hozirda qaysi maktabda tahsil olyapsiz?",
+        'ask_parent': "👨‍👩‍👧 Ota-onangizning to'liq ism-familiyasini kiriting:",
+        'ask_phone': "📱 Telefon raqamingizni kiriting yoki 'Raqamni ulashish' tugmasini bosing:",
+        'ask_extra_phone': "📞 Qo'shimcha telefon raqami:\n\n(Yoki 'O'tkazib yuborish' tugmasini bosing)",
+        'skip_message': "Qo'shimcha fikringiz bo'lsa yozing yoki 'O'tkazib yuborish' tugmasini bosing",
+        'confirm_data': """
+✅ Ma'lumotlaringizni tekshiring:
+
+👤 F.I.SH: {fullname}
+📚 Sinf: {grade}
+🌐 Ta'lim tili: {education_language}
+🏫 Maktab: {school}
+👨‍👩‍👧 Ota-ona: {parent}
+📱 Telefon: {phone}
+📞 Qo'shimcha: {extra_phone}
+
+Ma'lumotlaringiz to'g'riligiga ishonchingiz komilmi?
+""",
+        'edit_field': "✏️ Qaysi ma'lumotni tahrirlashni xohlaysiz?",
+        'registration_success': """
+🎉 Tabriklaymiz!
+
+Ro'yxatdan o'tish muvaffaqiyatli yakunlandi!
+
+Biz siz bilan tez orada bog'lanamiz va o'zgarishlardan habardor qilamiz.
+
+Omad tilaymiz! 🍀
+""",
+        'admin_panel': "🔧 Admin panel\n\nQuyidagi amallardan birini tanlang:",
+        'broadcast_title': "📢 Xabar yuborish\n\nIltimos, xabar mavzusini kiriting:",
+        'broadcast_content': "📝 Endi xabar mazmunini kiriting:",
+        'broadcast_confirm': "✅ Xabar {count} ta foydalanuvchiga yuborildi!",
+        'invalid_phone': "❌ Noto'g'ri telefon raqami. Iltimos, to'g'ri formatda kiriting (masalan: +998901234567)",
+    },
+    'ru': {
+        'welcome': """
+🎓 Здравствуйте!
+
+Это официальный бот олимпиады частной школы Eljas School.
+
+Через этот бот необходимо зарегистрироваться на олимпиаду, чтобы выиграть гранты.
+
+Выберите язык для продолжения 👇
+""",
+        'subscription_required': """
+📢 Для использования бота необходимо подписаться на наш канал!
+
+Подпишитесь на канал и нажмите "✅ Подписался, проверить".
+""",
+        'subscription_confirmed': "✅ Спасибо! Подписка на канал подтверждена. Теперь вы можете начать регистрацию.",
+        'already_registered': "❌ Вы уже зарегистрированы. Повторная регистрация невозможна.",
+        'ask_fullname': "👤 Пожалуйста, введите вашу полную Ф.И.О:",
+        'ask_grade': "📚 В каком классе вы учитесь? Выберите:",
+        'ask_education_language': "🌐 Выберите язык обучения:",
+        'ask_school': "🏫 В какой школе вы сейчас учитесь?",
+        'ask_parent': "👨‍👩‍👧 Введите полную Ф.И.О вашего родителя:",
+        'ask_phone': "📱 Введите номер телефона или нажмите 'Поделиться номером':",
+        'ask_extra_phone': "📞 Дополнительный номер телефона:\n\n(Или нажмите 'Пропустить')",
+        'skip_message': "Если есть дополнительные комментарии, напишите или нажмите 'Пропустить'",
+        'confirm_data': """
+✅ Проверьте ваши данные:
+
+👤 Ф.И.О: {fullname}
+📚 Класс: {grade}
+🌐 Язык обучения: {education_language}
+🏫 Школа: {school}
+👨‍👩‍👧 Родитель: {parent}
+📱 Телефон: {phone}
+📞 Доп. телефон: {extra_phone}
+
+Вы уверены, что данные верны?
+""",
+        'edit_field': "✏️ Какие данные вы хотите изменить?",
+        'registration_success': """
+🎉 Поздравляем!
+
+Регистрация успешно завершена!
+
+Мы свяжемся с вами в ближайшее время и будем информировать об изменениях.
+
+Желаем удачи! 🍀
+""",
+        'admin_panel': "🔧 Панель администратора\n\nВыберите действие:",
+        'broadcast_title': "📢 Отправка сообщения\n\nПожалуйста, введите тему сообщения:",
+        'broadcast_content': "📝 Теперь введите содержание сообщения:",
+        'broadcast_confirm': "✅ Сообщение отправлено {count} пользователям!",
+        'invalid_phone': "❌ Неверный номер телефона. Пожалуйста, введите в правильном формате (например: +998901234567)",
+    }
+}
+
+def get_message(language: str, key: str, **kwargs) -> str:
+    """Get message in specified language with formatting"""
+    message = MESSAGES.get(language, MESSAGES['uz']).get(key, '')
+    if kwargs:
+        return message.format(**kwargs)
+    return message
+
+def format_admin_notification(reg_id: int, data: dict) -> str:
+    """Format admin notification message"""
+    return f"""
+🆕 Yangi ro'yxatdan o'tish!
+
+📌 ID: #{reg_id}
+👤 F.I.SH: {data.get('fullname', '—')}
+📚 Sinf: {data.get('grade', '—')}
+🌐 Ta'lim tili: {data.get('education_language', '—')}
+🏫 Maktab: {data.get('school', '—')}
+👨‍👩‍👧 Ota-ona: {data.get('parent', '—')}
+📱 Telefon: {data.get('phone', '—')}
+📞 Qo'shimcha: {data.get('extra_phone', '—')}
+🕐 Sana: {data.get('created_at', '—')}
+"""
+
+def format_statistics(stats: dict) -> str:
+    """Format statistics message"""
+    message = f"📊 Statistika\n\n📈 Jami ro'yxatdan o'tganlar: {stats['total']} ta\n\n"
+    
+    grades = ['1-sinf (UZ)', '1-sinf (RU)', '2-sinf (UZ)', '2-sinf (RU)', 
+              '3-sinf', '4-sinf (UZ)', '4-sinf (RU)', '5-sinf', '6-sinf', 
+              '7-sinf', '8-sinf', '9-sinf']
+    
+    for grade in grades:
+        count = stats['by_grade'].get(grade, 0)
+        message += f"📚 {grade}: {count} ta\n"
+    
+    return message

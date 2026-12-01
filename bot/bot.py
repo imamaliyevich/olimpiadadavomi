@@ -1,0 +1,727 @@
+"""
+Main Telegram Bot Implementation
+"""
+import os
+import logging
+from datetime import datetime
+from telegram import Update
+from telegram.ext import (
+    Application,
+    CommandHandler,
+    MessageHandler,
+    CallbackQueryHandler,
+    ConversationHandler,
+    filters,
+    ContextTypes
+)
+from dotenv import load_dotenv
+
+from .database import db
+from .keyboards import *
+from .messages import get_message, format_admin_notification, format_statistics
+from .utils import validate_phone, export_to_excel
+
+load_dotenv()
+
+# Enable logging
+logging.basicConfig(
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    level=logging.INFO
+)
+logger = logging.getLogger(__name__)
+
+# Get configuration
+BOT_TOKEN = os.getenv('TELEGRAM_BOT_TOKEN')
+ADMIN_USER_ID = int(os.getenv('ADMIN_USER_ID', 0))
+CHANNEL_USERNAME = os.getenv('CHANNEL_USERNAME', '@Eljas_school')
+
+# Conversation states
+(LANGUAGE, SUBSCRIPTION, FULLNAME, GRADE, EDU_LANGUAGE, 
+ SCHOOL, PARENT, PHONE, EXTRA_PHONE, CONFIRM, 
+ BROADCAST_TITLE, BROADCAST_CONTENT) = range(12)
+
+class OlimpiadaBot:
+    def __init__(self):
+        self.application = None
+        self.setup_application()
+    
+    def setup_application(self):
+        """Setup telegram application with optimizations"""
+        # Tezlashtirish uchun pool size va timeout sozlamalari
+        self.application = (
+            Application.builder()
+            .token(BOT_TOKEN)
+            .connect_timeout(10.0)  # 10 soniya timeout
+            .read_timeout(10.0)
+            .write_timeout(10.0)
+            .pool_timeout(10.0)
+            .get_updates_connect_timeout(10.0)
+            .get_updates_read_timeout(10.0)
+            .get_updates_pool_timeout(10.0)
+            .build()
+        )
+        self.setup_handlers()
+    
+    def setup_handlers(self):
+        """Setup all bot handlers"""
+        # Start command
+        self.application.add_handler(CommandHandler("start", self.start_command))
+        
+        # Admin command
+        self.application.add_handler(CommandHandler("admin", self.admin_command))
+        
+        # Registration conversation
+        registration_handler = ConversationHandler(
+            entry_points=[CallbackQueryHandler(self.language_selected, pattern='^lang_')],
+            states={
+                SUBSCRIPTION: [
+                    CallbackQueryHandler(self.check_subscription, pattern='^check_subscription$')
+                ],
+                FULLNAME: [MessageHandler(filters.TEXT & ~filters.COMMAND, self.receive_fullname)],
+                GRADE: [CallbackQueryHandler(self.receive_grade, pattern='^grade_')],
+                EDU_LANGUAGE: [CallbackQueryHandler(self.receive_edu_language, pattern='^edu_lang_')],
+                SCHOOL: [MessageHandler(filters.TEXT & ~filters.COMMAND, self.receive_school)],
+                PARENT: [MessageHandler(filters.TEXT & ~filters.COMMAND, self.receive_parent)],
+                PHONE: [
+                    MessageHandler(filters.CONTACT, self.receive_phone),
+                    MessageHandler(filters.TEXT & ~filters.COMMAND, self.receive_phone)
+                ],
+                EXTRA_PHONE: [MessageHandler(filters.TEXT & ~filters.COMMAND, self.receive_extra_phone)],
+                CONFIRM: [
+                    CallbackQueryHandler(self.confirm_registration, pattern='^confirm_yes$'),
+                    CallbackQueryHandler(self.edit_data, pattern='^confirm_edit$'),
+                    CallbackQueryHandler(self.edit_field, pattern='^edit_'),
+                    CallbackQueryHandler(self.show_confirmation, pattern='^back_to_confirm$')
+                ],
+            },
+            fallbacks=[CommandHandler("start", self.start_command)],
+            allow_reentry=True
+        )
+        self.application.add_handler(registration_handler)
+        
+        # Admin handlers
+        admin_handler = ConversationHandler(
+            entry_points=[CallbackQueryHandler(self.admin_menu, pattern='^admin_')],
+            states={
+                BROADCAST_TITLE: [MessageHandler(filters.TEXT & ~filters.COMMAND, self.receive_broadcast_title)],
+                BROADCAST_CONTENT: [MessageHandler(filters.TEXT & ~filters.COMMAND, self.receive_broadcast_content)],
+            },
+            fallbacks=[CommandHandler("admin", self.admin_command)],
+            allow_reentry=True
+        )
+        self.application.add_handler(admin_handler)
+    
+    async def start_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle /start command"""
+        user = update.effective_user
+        
+        # Check if user exists in database
+        db_user = db.get_user(user.id)
+        if not db_user:
+            # Create new user
+            db.create_user(user.id, user.username)
+        
+        # Admin uchun faqat Admin Panel
+        if user.id == ADMIN_USER_ID:
+            await update.message.reply_text(
+                "👨‍💼 Admin Panel",
+                reply_markup=get_admin_keyboard()
+            )
+        else:
+            # Oddiy foydalanuvchi - ro'yxatdan o'tganligini tekshirish
+            registration = db.get_registration(user.id)
+            if registration:
+                # Allaqachon ro'yxatdan o'tgan
+                await update.message.reply_text(
+                    "✅ Siz allaqachon ro'yxatdan o'tgansiz!\n\n"
+                    "📋 Sizning ma'lumotlaringiz:\n\n"
+                    f"👤 F.I.SH: {registration.get('fullname', '—')}\n"
+                    f"📚 Sinf: {registration.get('grade', '—')}\n"
+                    f"🏫 Maktab: {registration.get('school', '—')}\n\n"
+                    "Biz siz bilan tez orada bog'lanamiz!"
+                )
+            else:
+                # Ro'yxatdan o'tmagan - til tanlash
+                await update.message.reply_text(
+                    get_message('uz', 'welcome'),
+                    reply_markup=get_language_keyboard()
+                )
+    
+    async def language_selected(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle language selection"""
+        query = update.callback_query
+        await query.answer()
+        
+        language = query.data.split('_')[1]
+        context.user_data['language'] = language
+        
+        # Update user language in database
+        db.update_user(query.from_user.id, {'language': language})
+        
+        # Initialize registration data
+        context.user_data['registration'] = {
+            'telegram_id': query.from_user.id,
+            'language': language
+        }
+        
+        # Check subscription - HAR DOIM tekshirish
+        try:
+            member = await context.bot.get_chat_member(CHANNEL_USERNAME, query.from_user.id)
+            if member.status in ['member', 'administrator', 'creator']:
+                # A'zo bo'lgan - to'g'ridan-to'g'ri F.I.SH so'rash
+                await query.edit_message_text(get_message(language, 'subscription_confirmed'))
+                await context.bot.send_message(
+                    chat_id=query.from_user.id,
+                    text=get_message(language, 'ask_fullname')
+                )
+                return FULLNAME
+            else:
+                # A'zo bo'lmagan - obuna so'rash
+                channel_url = f"https://t.me/{CHANNEL_USERNAME.replace('@', '')}"
+                await query.edit_message_text(
+                    get_message(language, 'subscription_required'),
+                    reply_markup=get_subscription_keyboard(channel_url, language)
+                )
+                return SUBSCRIPTION
+        except Exception as e:
+            logger.error(f"Error checking subscription: {e}")
+            # Xatolik bo'lsa, obuna so'rash
+            channel_url = f"https://t.me/{CHANNEL_USERNAME.replace('@', '')}"
+            await query.edit_message_text(
+                get_message(language, 'subscription_required'),
+                reply_markup=get_subscription_keyboard(channel_url, language)
+            )
+            return SUBSCRIPTION
+    
+    async def check_subscription(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Check if user is subscribed to the channel"""
+        query = update.callback_query
+        await query.answer()
+        
+        user_id = query.from_user.id
+        language = context.user_data.get('language', 'uz')
+        
+        try:
+            # Check if user is a member of the channel
+            member = await context.bot.get_chat_member(CHANNEL_USERNAME, user_id)
+            if member.status in ['member', 'administrator', 'creator']:
+                await query.edit_message_text(get_message(language, 'subscription_confirmed'))
+                
+                # Initialize registration data
+                context.user_data['registration'] = {
+                    'telegram_id': user_id,
+                    'language': language
+                }
+                
+                # Ask for full name
+                await context.bot.send_message(
+                    chat_id=user_id,
+                    text=get_message(language, 'ask_fullname')
+                )
+                return FULLNAME
+            else:
+                await query.answer("❌ Siz hali kanalga a'zo bo'lmadingiz!", show_alert=True)
+                return SUBSCRIPTION
+        except Exception as e:
+            logger.error(f"Error checking subscription: {e}")
+            await query.answer("❌ Xatolik yuz berdi. Iltimos, qaytadan urinib ko'ring.", show_alert=True)
+            return SUBSCRIPTION
+    
+    async def receive_fullname(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Receive user's full name"""
+        fullname = update.message.text
+        language = context.user_data.get('language', 'uz')
+        
+        context.user_data['registration']['fullname'] = fullname
+        
+        # Tahrirlash rejimida bo'lsa, tasdiqlash sahifasiga qaytish
+        if context.user_data.get('editing_field') == 'fullname':
+            context.user_data['editing_field'] = None
+            await self.show_confirmation(update, context)
+            return CONFIRM
+        
+        # Ask for grade
+        await update.message.reply_text(
+            get_message(language, 'ask_grade'),
+            reply_markup=get_grade_keyboard(language)
+        )
+        
+        return GRADE
+    
+    async def receive_grade(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Receive user's grade"""
+        query = update.callback_query
+        await query.answer()
+        
+        grade_data = query.data.replace('grade_', '')
+        language = context.user_data.get('language', 'uz')
+        
+        # Format grade display
+        if '_' in grade_data:
+            grade_num, lang_code = grade_data.split('_')
+            grade = f"{grade_num}-sinf ({lang_code.upper()})"
+        else:
+            grade = f"{grade_data}-sinf"
+        
+        context.user_data['registration']['grade'] = grade
+        
+        # Tahrirlash rejimida bo'lsa, tasdiqlash sahifasiga qaytish
+        if context.user_data.get('editing_field') == 'grade':
+            context.user_data['editing_field'] = None
+            await query.message.delete()
+            # Send confirmation in new message
+            await context.bot.send_message(
+                chat_id=query.from_user.id,
+                text=get_message(
+                    language, 'confirm_data',
+                    fullname=context.user_data['registration'].get('fullname', '—'),
+                    grade=context.user_data['registration'].get('grade', '—'),
+                    education_language=context.user_data['registration'].get('education_language', '—'),
+                    school=context.user_data['registration'].get('school', '—'),
+                    parent=context.user_data['registration'].get('parent', '—'),
+                    phone=context.user_data['registration'].get('phone', '—'),
+                    extra_phone=context.user_data['registration'].get('extra_phone', '—')
+                ),
+                reply_markup=get_confirmation_keyboard(language)
+            )
+            return CONFIRM
+        
+        # Ask for education language
+        await query.edit_message_text(
+            get_message(language, 'ask_education_language'),
+            reply_markup=get_education_language_keyboard(language)
+        )
+        
+        return EDU_LANGUAGE
+    
+    async def receive_edu_language(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Receive education language"""
+        query = update.callback_query
+        await query.answer()
+        
+        edu_lang = "O'zbek" if 'uz' in query.data else "Rus"
+        language = context.user_data.get('language', 'uz')
+        
+        context.user_data['registration']['education_language'] = edu_lang
+        
+        # Tahrirlash rejimida bo'lsa, tasdiqlash sahifasiga qaytish
+        if context.user_data.get('editing_field') == 'language':
+            context.user_data['editing_field'] = None
+            await query.message.delete()
+            # Send confirmation in new message
+            await context.bot.send_message(
+                chat_id=query.from_user.id,
+                text=get_message(
+                    language, 'confirm_data',
+                    fullname=context.user_data['registration'].get('fullname', '—'),
+                    grade=context.user_data['registration'].get('grade', '—'),
+                    education_language=context.user_data['registration'].get('education_language', '—'),
+                    school=context.user_data['registration'].get('school', '—'),
+                    parent=context.user_data['registration'].get('parent', '—'),
+                    phone=context.user_data['registration'].get('phone', '—'),
+                    extra_phone=context.user_data['registration'].get('extra_phone', '—')
+                ),
+                reply_markup=get_confirmation_keyboard(language)
+            )
+            return CONFIRM
+        
+        # Ask for school
+        await query.edit_message_text(get_message(language, 'ask_school'))
+        
+        return SCHOOL
+    
+    async def receive_school(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Receive school name"""
+        school = update.message.text
+        language = context.user_data.get('language', 'uz')
+        
+        context.user_data['registration']['school'] = school
+        
+        # Tahrirlash rejimida bo'lsa, tasdiqlash sahifasiga qaytish
+        if context.user_data.get('editing_field') == 'school':
+            context.user_data['editing_field'] = None
+            await self.show_confirmation(update, context)
+            return CONFIRM
+        
+        # Ask for parent name
+        await update.message.reply_text(get_message(language, 'ask_parent'))
+        
+        return PARENT
+    
+    async def receive_parent(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Receive parent's full name"""
+        parent = update.message.text
+        language = context.user_data.get('language', 'uz')
+        
+        context.user_data['registration']['parent'] = parent
+        
+        # Tahrirlash rejimida bo'lsa, tasdiqlash sahifasiga qaytish
+        if context.user_data.get('editing_field') == 'parent':
+            context.user_data['editing_field'] = None
+            await self.show_confirmation(update, context)
+            return CONFIRM
+        
+        # Ask for phone with share button
+        await update.message.reply_text(
+            get_message(language, 'ask_phone'),
+            reply_markup=get_phone_keyboard(language)
+        )
+        
+        return PHONE
+    
+    async def receive_phone(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Receive phone number"""
+        language = context.user_data.get('language', 'uz')
+        
+        # Check if contact was shared
+        if update.message.contact:
+            phone = f"+{update.message.contact.phone_number}"
+        else:
+            phone = update.message.text
+            if not validate_phone(phone):
+                await update.message.reply_text(
+                    get_message(language, 'invalid_phone'),
+                    reply_markup=get_phone_keyboard(language)
+                )
+                return PHONE
+        
+        context.user_data['registration']['phone'] = phone
+        
+        # Tahrirlash rejimida bo'lsa, tasdiqlash sahifasiga qaytish
+        if context.user_data.get('editing_field') == 'phone':
+            context.user_data['editing_field'] = None
+            await self.show_confirmation(update, context)
+            return CONFIRM
+        
+        # Ask for extra phone with skip button
+        await update.message.reply_text(
+            get_message(language, 'ask_extra_phone'),
+            reply_markup=get_skip_keyboard(language)
+        )
+        
+        return EXTRA_PHONE
+    
+    async def receive_extra_phone(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Receive extra phone number"""
+        extra_phone = update.message.text
+        language = context.user_data.get('language', 'uz')
+        
+        # Check if user skipped
+        if "O'tkazib yuborish" in extra_phone or "Пропустить" in extra_phone:
+            extra_phone = "—"
+        elif not validate_phone(extra_phone):
+            # Invalid phone, but allow to continue
+            extra_phone = "—"
+        
+        context.user_data['registration']['extra_phone'] = extra_phone
+        
+        # Tahrirlash rejimida bo'lsa yoki oddiy ro'yxatdan o'tishda, tasdiqlash sahifasiga o'tish
+        if context.user_data.get('editing_field') == 'extra_phone':
+            context.user_data['editing_field'] = None
+        
+        # Show confirmation (remove keyboard)
+        await self.show_confirmation(update, context)
+        
+        return CONFIRM
+    
+    async def show_confirmation(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Show registration data for confirmation"""
+        language = context.user_data.get('language', 'uz')
+        reg_data = context.user_data['registration']
+        
+        message = get_message(
+            language, 'confirm_data',
+            fullname=reg_data.get('fullname', '—'),
+            grade=reg_data.get('grade', '—'),
+            education_language=reg_data.get('education_language', '—'),
+            school=reg_data.get('school', '—'),
+            parent=reg_data.get('parent', '—'),
+            phone=reg_data.get('phone', '—'),
+            extra_phone=reg_data.get('extra_phone', '—')
+        )
+        
+        # Remove any reply keyboard
+        if update.callback_query:
+            await update.callback_query.edit_message_text(
+                message,
+                reply_markup=get_confirmation_keyboard(language)
+            )
+        else:
+            await update.message.reply_text(
+                message,
+                reply_markup=get_confirmation_keyboard(language)
+            )
+        
+        return CONFIRM
+    
+    async def confirm_registration(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Confirm and save registration"""
+        query = update.callback_query
+        await query.answer()
+        
+        language = context.user_data.get('language', 'uz')
+        reg_data = context.user_data.get('registration', {})
+        
+        # Debug logging
+        logger.info(f"Registration data before saving: {reg_data}")
+        
+        # Ensure all required fields are present
+        if not reg_data.get('fullname'):
+            await query.edit_message_text("❌ Xatolik: Ma'lumotlar to'liq emas. Qaytadan urinib ko'ring.")
+            return ConversationHandler.END
+        
+        reg_data['created_at'] = datetime.now().isoformat()
+        
+        # Save to database
+        try:
+            result = db.create_registration(reg_data)
+            logger.info(f"Database save result: {result}")
+            
+            if result and len(result) > 0:
+                # Update user as registered
+                db.update_user(query.from_user.id, {'is_registered': True})
+                
+                # Send success message WITHOUT new registration button
+                success_message = get_message(language, 'registration_success')
+                await query.edit_message_text(success_message)
+                
+                # Notify admin
+                admin_message = format_admin_notification(result[0]['id'], reg_data)
+                try:
+                    await context.bot.send_message(chat_id=ADMIN_USER_ID, text=admin_message)
+                    logger.info(f"Admin notification sent successfully")
+                except Exception as e:
+                    logger.error(f"Error sending admin notification: {e}")
+            else:
+                logger.error("Database returned empty result")
+                await query.edit_message_text("❌ Xatolik yuz berdi. Iltimos, qaytadan urinib ko'ring.")
+        except Exception as e:
+            logger.error(f"Error in confirm_registration: {e}")
+            await query.edit_message_text("❌ Xatolik yuz berdi. Iltimos, qaytadan urinib ko'ring.")
+        
+        return ConversationHandler.END
+    
+    async def edit_data(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Show edit menu"""
+        query = update.callback_query
+        await query.answer()
+        
+        language = context.user_data.get('language', 'uz')
+        
+        await query.edit_message_text(
+            get_message(language, 'edit_field'),
+            reply_markup=get_edit_keyboard(language)
+        )
+        
+        return CONFIRM
+    
+    async def edit_field(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle field editing"""
+        query = update.callback_query
+        await query.answer()
+        
+        field = query.data.replace('edit_', '')
+        language = context.user_data.get('language', 'uz')
+        
+        context.user_data['editing_field'] = field
+        
+        # Map field to state and handle each separately
+        if field == 'fullname':
+            await query.edit_message_text(get_message(language, 'ask_fullname'))
+            return FULLNAME
+        elif field == 'grade':
+            await query.edit_message_text(
+                get_message(language, 'ask_grade'),
+                reply_markup=get_grade_keyboard(language)
+            )
+            return GRADE
+        elif field == 'language':
+            await query.edit_message_text(
+                get_message(language, 'ask_education_language'),
+                reply_markup=get_education_language_keyboard(language)
+            )
+            return EDU_LANGUAGE
+        elif field == 'school':
+            await query.edit_message_text(get_message(language, 'ask_school'))
+            # Faqat maktab o'zgartirilsa, to'g'ridan-to'g'ri SCHOOL holatiga qaytsin
+            return SCHOOL
+        elif field == 'parent':
+            await query.edit_message_text(get_message(language, 'ask_parent'))
+            return PARENT
+        elif field == 'phone':
+            # Send new message for phone with keyboard
+            await context.bot.send_message(
+                chat_id=query.from_user.id,
+                text=get_message(language, 'ask_phone'),
+                reply_markup=get_phone_keyboard(language)
+            )
+            await query.message.delete()
+            return PHONE
+        elif field == 'extra_phone':
+            # Send new message for extra phone with skip button
+            await context.bot.send_message(
+                chat_id=query.from_user.id,
+                text=get_message(language, 'ask_extra_phone'),
+                reply_markup=get_skip_keyboard(language)
+            )
+            await query.message.delete()
+            return EXTRA_PHONE
+        
+        return CONFIRM
+    
+    async def admin_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle /admin command"""
+        user_id = update.effective_user.id
+        
+        if user_id != ADMIN_USER_ID:
+            await update.message.reply_text("❌ Sizda admin huquqlari yo'q.")
+            return
+        
+        await update.message.reply_text(
+            get_message('uz', 'admin_panel'),
+            reply_markup=get_admin_keyboard()
+        )
+    
+    async def open_admin_panel(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Open admin panel from inline button"""
+        query = update.callback_query
+        await query.answer()
+        
+        user_id = query.from_user.id
+        
+        if user_id != ADMIN_USER_ID:
+            await query.answer("❌ Sizda admin huquqlari yo'q.", show_alert=True)
+            return
+        
+        await query.edit_message_text(
+            get_message('uz', 'admin_panel'),
+            reply_markup=get_admin_keyboard()
+        )
+    
+    async def new_registration_handler(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle new registration request after successful registration"""
+        query = update.callback_query
+        await query.answer()
+        
+        # Admin uchun yangi ro'yxatdan o'tishni boshlash
+        await query.edit_message_text(
+            "🎓 Yangi o'quvchini ro'yxatdan o'tkazish uchun tilni tanlang:",
+            reply_markup=get_language_keyboard()
+        )
+
+    
+    async def admin_menu(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle admin menu actions"""
+        query = update.callback_query
+        await query.answer()
+        
+        action = query.data
+        
+        if action == 'admin_stats':
+            stats = db.get_statistics()
+            message = format_statistics(stats)
+            await query.edit_message_text(message, reply_markup=get_admin_keyboard())
+        
+        elif action == 'admin_export_all':
+            registrations = db.get_all_registrations()
+            if registrations and len(registrations) > 0:
+                try:
+                    file_path = export_to_excel(registrations, 'Barcha_royxat')
+                    # Admin'ning o'ziga yuborish (ADMIN_USER_ID)
+                    with open(file_path, 'rb') as file:
+                        await context.bot.send_document(
+                            chat_id=ADMIN_USER_ID,
+                            document=file,
+                            filename=f"Barcha_royxat_{datetime.now().strftime('%Y-%m-%d')}.xlsx",
+                            caption=f"📊 Jami: {len(registrations)} ta ro'yxatdan o'tgan"
+                        )
+                    os.remove(file_path)
+                    # Muvaffaqiyatli yuborildi deb javob berish (alert emas)
+                    await query.answer("✅ Excel file yuborildi!", show_alert=False)
+                except Exception as e:
+                    logger.error(f"Error sending Excel: {e}")
+                    await query.answer(f"❌ Xatolik: {str(e)}", show_alert=True)
+            else:
+                await query.answer("❌ Hali hech kim ro'yxatdan o'tmagan!", show_alert=True)
+        
+        elif action.startswith('admin_grade_'):
+            grade = action.replace('admin_grade_', '')
+            # Format grade
+            if '_' in grade:
+                grade_num, lang_code = grade.split('_')
+                grade_name = f"{grade_num}-sinf ({lang_code.upper()})"
+            else:
+                grade_name = f"{grade}-sinf"
+            
+            registrations = db.get_registrations_by_grade(grade_name)
+            if registrations and len(registrations) > 0:
+                try:
+                    file_path = export_to_excel(registrations, grade_name)
+                    # Admin'ning o'ziga yuborish (ADMIN_USER_ID)
+                    with open(file_path, 'rb') as file:
+                        await context.bot.send_document(
+                            chat_id=ADMIN_USER_ID,
+                            document=file,
+                            filename=f"{grade_name}_{datetime.now().strftime('%Y-%m-%d')}.xlsx",
+                            caption=f"📚 {grade_name}: {len(registrations)} ta o'quvchi"
+                        )
+                    os.remove(file_path)
+                    # Muvaffaqiyatli yuborildi deb javob berish (alert emas)
+                    await query.answer("✅ Excel file yuborildi!", show_alert=False)
+                except Exception as e:
+                    logger.error(f"Error sending Excel: {e}")
+                    await query.answer(f"❌ Xatolik: {str(e)}", show_alert=True)
+            else:
+                await query.answer(f"❌ {grade_name} uchun hali ro'yxat yo'q!", show_alert=True)
+        
+        elif action == 'admin_broadcast':
+            await query.edit_message_text(get_message('uz', 'broadcast_title'))
+            return BROADCAST_TITLE
+        
+        return ConversationHandler.END
+    
+    async def receive_broadcast_title(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Receive broadcast message title"""
+        context.user_data['broadcast_title'] = update.message.text
+        await update.message.reply_text(get_message('uz', 'broadcast_content'))
+        return BROADCAST_CONTENT
+    
+    async def receive_broadcast_content(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Receive and send broadcast message"""
+        content = update.message.text
+        title = context.user_data.get('broadcast_title', '')
+        
+        message = f"📢 {title}\n\n{content}"
+        
+        # Get all registered users
+        users = db.get_all_users()
+        
+        success_count = 0
+        for user_id in users:
+            try:
+                await context.bot.send_message(chat_id=user_id, text=message)
+                success_count += 1
+            except Exception as e:
+                logger.error(f"Error sending message to {user_id}: {e}")
+        
+        await update.message.reply_text(
+            get_message('uz', 'broadcast_confirm', count=success_count)
+        )
+        
+        return ConversationHandler.END
+    
+    def run(self):
+        """Run the bot with optimized polling"""
+        logger.info("Bot started...")
+        # Tezlashtirish: polling interval ni kamaytirish
+        self.application.run_polling(
+            allowed_updates=Update.ALL_TYPES,
+            poll_interval=0.5,  # 0.5 soniya (default 1.0)
+            timeout=10,  # Request timeout
+            drop_pending_updates=True  # Eski updatelarni o'chirish
+        )
+
+# Bot instance ni faqat kerak bo'lganda yaratamiz
+def get_bot():
+    """Get bot instance"""
+    return OlimpiadaBot()

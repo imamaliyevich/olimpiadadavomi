@@ -1,0 +1,148 @@
+"""
+Supabase database integration with optimizations
+"""
+import os
+from functools import lru_cache
+from supabase import create_client, Client, ClientOptions
+from dotenv import load_dotenv
+
+load_dotenv()
+
+class Database:
+    def __init__(self):
+        url: str = os.environ.get("SUPABASE_URL")
+        key: str = os.environ.get("SUPABASE_KEY")
+        
+        # Optimize with faster timeout and connection pooling
+        options = ClientOptions(
+            postgrest_client_timeout=10,  # 10 seconds timeout instead of 30
+            storage_client_timeout=10,
+        )
+        
+        self.supabase: Client = create_client(url, key, options)
+        self._user_cache = {}  # Simple cache for users
+    
+    def create_user(self, telegram_id: int, username: str = None, language: str = 'uz'):
+        """Create new user"""
+        try:
+            data = {
+                'telegram_id': telegram_id,
+                'username': username,
+                'language': language,
+                'is_registered': False
+            }
+            result = self.supabase.table('users').insert(data).execute()
+            return result.data
+        except Exception as e:
+            print(f"Error creating user: {e}")
+            return None
+    
+    def get_user(self, telegram_id: int):
+        """Get user by telegram_id - optimized with cache"""
+        # Check cache first
+        if telegram_id in self._user_cache:
+            return self._user_cache[telegram_id]
+        
+        try:
+            # Faqat kerakli fieldlarni olish
+            result = self.supabase.table('users').select("telegram_id,language,is_registered").eq('telegram_id', telegram_id).limit(1).execute()
+            if result.data:
+                user = result.data[0]
+                self._user_cache[telegram_id] = user  # Cache it
+                return user
+            return None
+        except Exception as e:
+            print(f"Error getting user: {e}")
+            return None
+    
+    def update_user(self, telegram_id: int, data: dict):
+        """Update user data"""
+        try:
+            result = self.supabase.table('users').update(data).eq('telegram_id', telegram_id).execute()
+            # Clear cache for this user
+            if telegram_id in self._user_cache:
+                del self._user_cache[telegram_id]
+            return result.data
+        except Exception as e:
+            print(f"Error updating user: {e}")
+            return None
+    
+    def create_registration(self, user_data: dict):
+        """Create new registration"""
+        try:
+            result = self.supabase.table('registrations').insert(user_data).execute()
+            return result.data
+        except Exception as e:
+            print(f"Error creating registration: {e}")
+            return None
+    
+    def get_registration(self, telegram_id: int):
+        """Get registration by telegram_id - optimized"""
+        try:
+            result = self.supabase.table('registrations').select("*").eq('telegram_id', telegram_id).limit(1).execute()
+            if result.data:
+                return result.data[0]
+            return None
+        except Exception as e:
+            print(f"Error getting registration: {e}")
+            return None
+    
+    def update_registration(self, telegram_id: int, data: dict):
+        """Update registration data"""
+        try:
+            result = self.supabase.table('registrations').update(data).eq('telegram_id', telegram_id).execute()
+            return result.data
+        except Exception as e:
+            print(f"Error updating registration: {e}")
+            return None
+    
+    def get_all_registrations(self):
+        """Get all registrations"""
+        try:
+            result = self.supabase.table('registrations').select("*").order('created_at').execute()
+            return result.data
+        except Exception as e:
+            print(f"Error getting all registrations: {e}")
+            return []
+    
+    def get_registrations_by_grade(self, grade: str):
+        """Get registrations by grade"""
+        try:
+            result = self.supabase.table('registrations').select("*").eq('grade', grade).order('created_at').execute()
+            return result.data
+        except Exception as e:
+            print(f"Error getting registrations by grade: {e}")
+            return []
+    
+    def get_statistics(self):
+        """Get registration statistics"""
+        try:
+            all_regs = self.supabase.table('registrations').select("grade").execute()
+            
+            stats = {
+                'total': len(all_regs.data),
+                'by_grade': {}
+            }
+            
+            for reg in all_regs.data:
+                grade = reg['grade']
+                if grade not in stats['by_grade']:
+                    stats['by_grade'][grade] = 0
+                stats['by_grade'][grade] += 1
+            
+            return stats
+        except Exception as e:
+            print(f"Error getting statistics: {e}")
+            return {'total': 0, 'by_grade': {}}
+    
+    def get_all_users(self):
+        """Get all registered users for broadcasting"""
+        try:
+            result = self.supabase.table('users').select("telegram_id").eq('is_registered', True).execute()
+            return [user['telegram_id'] for user in result.data]
+        except Exception as e:
+            print(f"Error getting all users: {e}")
+            return []
+
+# Global database instance
+db = Database()
