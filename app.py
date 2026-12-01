@@ -1,10 +1,11 @@
 """
 Flask Web Service + Telegram Bot with Webhook
-Production-ready with async support
+Fast and production-ready
 """
 import os
 import logging
 import asyncio
+import requests
 from flask import Flask, request, jsonify
 from telegram import Update
 from dotenv import load_dotenv
@@ -20,15 +21,58 @@ logger = logging.getLogger(__name__)
 
 # Configuration
 BOT_TOKEN = os.getenv('TELEGRAM_BOT_TOKEN')
-WEBHOOK_URL = os.getenv('WEBHOOK_URL', '')  # https://your-service.onrender.com
 PORT = int(os.getenv('PORT', 10000))
+
+# Auto-detect webhook URL from request
+def get_webhook_url():
+    """Auto-detect webhook URL"""
+    webhook_from_env = os.getenv('WEBHOOK_URL', '')
+    if webhook_from_env:
+        return webhook_from_env.rstrip('/')
+    return None
 
 # Flask app
 app = Flask(__name__)
 
-# Telegram bot (lazy initialization)
+# Telegram bot (pre-initialized on startup)
 telegram_app = None
 _initialized = False
+
+def setup_webhook_on_startup():
+    """Setup webhook automatically on startup"""
+    try:
+        # Try to get webhook URL
+        webhook_url = get_webhook_url()
+        
+        # If not set, try to auto-detect from Render
+        if not webhook_url:
+            render_service = os.getenv('RENDER_SERVICE_NAME')
+            if render_service:
+                webhook_url = f"https://{render_service}.onrender.com"
+                logger.info(f"Auto-detected webhook URL: {webhook_url}")
+        
+        if webhook_url:
+            full_webhook_url = f"{webhook_url}/webhook"
+            response = requests.post(
+                f"https://api.telegram.org/bot{BOT_TOKEN}/setWebhook",
+                json={
+                    'url': full_webhook_url,
+                    'drop_pending_updates': True,
+                    'max_connections': 40
+                },
+                timeout=10
+            )
+            
+            result = response.json()
+            if result.get('ok'):
+                logger.info(f"✅ Webhook set successfully to: {full_webhook_url}")
+            else:
+                logger.error(f"❌ Failed to set webhook: {result}")
+        else:
+            logger.warning("⚠️ WEBHOOK_URL not configured")
+            
+    except Exception as e:
+        logger.error(f"Error setting webhook on startup: {e}")
 
 async def initialize_telegram_app():
     """Initialize telegram application (async)"""
@@ -61,30 +105,32 @@ def get_telegram_app():
 @app.route('/')
 def home():
     """Home endpoint"""
-    webhook_status = "configured" if WEBHOOK_URL else "not configured"
+    webhook_url = get_webhook_url()
+    webhook_status = "✅ Configured" if webhook_url else "⚠️ Not configured"
     
     return jsonify({
         'status': 'ok',
         'service': 'Olimpiada Telegram Bot',
-        'message': 'Web service is running',
-        'webhook_url': WEBHOOK_URL or 'Not set',
+        'message': 'Bot is running',
+        'webhook_url': webhook_url or 'Not set - Add WEBHOOK_URL env variable',
         'webhook_status': webhook_status,
-        'instructions': 'Visit /set-webhook to configure webhook'
+        'bot_username': '@your_bot',
+        'instructions': 'Send /start to the bot in Telegram'
     })
 
 @app.route('/health')
 def health():
-    """Health check"""
-    return jsonify({'status': 'healthy'}), 200
+    """Health check for uptime monitoring"""
+    return jsonify({'status': 'healthy', 'uptime': 'ok'}), 200
 
 @app.route('/ping')
 def ping():
-    """Ping endpoint"""
+    """Fast ping endpoint"""
     return 'pong', 200
 
 @app.route('/webhook', methods=['POST'])
 def webhook():
-    """Webhook endpoint for Telegram"""
+    """Webhook endpoint for Telegram - FAST processing"""
     try:
         bot_app = get_telegram_app()
         
@@ -92,36 +138,41 @@ def webhook():
         update_data = request.get_json(force=True)
         update = Update.de_json(update_data, bot_app.bot)
         
-        # Process update in async context
+        # Process update in async context (fast)
         async def process():
             await bot_app.process_update(update)
         
         asyncio.run(process())
         
-        return jsonify({'status': 'ok'}), 200
+        return '', 200  # Empty response for speed
         
     except Exception as e:
-        logger.error(f"Error processing webhook: {e}", exc_info=True)
-        return jsonify({'error': str(e)}), 500
+        logger.error(f"Webhook error: {e}", exc_info=True)
+        return '', 500
 
 @app.route('/set-webhook', methods=['GET', 'POST'])
 def set_webhook_route():
-    """Set webhook URL"""
+    """Manually set webhook URL"""
     try:
-        if not WEBHOOK_URL:
+        webhook_url = get_webhook_url()
+        
+        if not webhook_url:
             return jsonify({
                 'error': 'WEBHOOK_URL not configured',
-                'message': 'Set WEBHOOK_URL environment variable in Render dashboard'
+                'message': 'Add WEBHOOK_URL=https://olimpiada-juzd.onrender.com to Render environment variables',
+                'instructions': 'Go to Render Dashboard > Environment > Add WEBHOOK_URL'
             }), 400
         
-        bot_app = get_telegram_app()
-        webhook_url = f"{WEBHOOK_URL}/webhook"
+        full_webhook_url = f"{webhook_url}/webhook"
         
-        # Set webhook synchronously
-        import requests
         response = requests.post(
             f"https://api.telegram.org/bot{BOT_TOKEN}/setWebhook",
-            json={'url': webhook_url}
+            json={
+                'url': full_webhook_url,
+                'drop_pending_updates': True,
+                'max_connections': 40
+            },
+            timeout=10
         )
         
         result = response.json()
@@ -129,8 +180,9 @@ def set_webhook_route():
         if result.get('ok'):
             return jsonify({
                 'status': 'success',
-                'webhook_url': webhook_url,
-                'message': 'Webhook set successfully',
+                'webhook_url': full_webhook_url,
+                'message': '✅ Webhook configured! Bot is ready.',
+                'next_step': 'Send /start to your bot in Telegram',
                 'telegram_response': result
             }), 200
         else:
@@ -179,6 +231,13 @@ def delete_webhook():
 
 if __name__ == '__main__':
     logger.info(f"Starting Flask web server on port {PORT}...")
+    
+    # Initialize bot on startup
+    logger.info("Pre-initializing bot...")
+    get_telegram_app()
+    
+    # Setup webhook automatically
+    setup_webhook_on_startup()
     
     app.run(
         host='0.0.0.0',
