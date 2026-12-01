@@ -34,6 +34,19 @@ def get_webhook_url():
 # Flask app
 app = Flask(__name__)
 
+# Global event loop for async operations
+_event_loop = None
+
+def get_or_create_event_loop():
+    """Get or create event loop for async operations"""
+    global _event_loop
+    
+    if _event_loop is None or _event_loop.is_closed():
+        _event_loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(_event_loop)
+    
+    return _event_loop
+
 # Telegram bot (pre-initialized on startup)
 telegram_app = None
 _initialized = False
@@ -98,7 +111,8 @@ def get_telegram_app():
     global telegram_app
     
     if telegram_app is None:
-        asyncio.run(initialize_telegram_app())
+        loop = get_or_create_event_loop()
+        loop.run_until_complete(initialize_telegram_app())
     
     return telegram_app
 
@@ -138,11 +152,13 @@ def webhook():
         update_data = request.get_json(force=True)
         update = Update.de_json(update_data, bot_app.bot)
         
-        # Process update in async context (fast)
+        # Process update using shared event loop
+        loop = get_or_create_event_loop()
+        
         async def process():
             await bot_app.process_update(update)
         
-        asyncio.run(process())
+        loop.run_until_complete(process())
         
         return '', 200  # Empty response for speed
         
