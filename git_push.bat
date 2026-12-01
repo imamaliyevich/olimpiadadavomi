@@ -11,7 +11,7 @@ git add .
 
 echo.
 echo [2/3] Git commit...
-git commit -m "Fix: Flask server and bot conflict issue"
+git commit -m "Add webhook mode for web service"
 
 echo.
 echo [3/3] Git push...
@@ -22,8 +22,14 @@ echo ===================================
 echo Push muvaffaqiyatli!
 echo ===================================
 echo.
-echo RENDER DASHBOARD'DA:
-echo 1. Manual Deploy -^> Clear build cache ^& deploy
-echo 2. Yoki Suspend -^> Resume qiling
+echo KEYINGI QADAMLAR:
+echo.
+echo 1. Render Dashboard -^> Settings -^> Environment
+echo    WEBHOOK_URL = https://your-service.onrender.com
+echo.
+echo 2. Deploy tugagandan keyin:
+echo    https://your-service.onrender.com/set-webhook
+echo.
+echo 3. Telegram'da test qiling!
 echo.
 pause
