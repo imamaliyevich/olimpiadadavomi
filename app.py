@@ -28,10 +28,11 @@ app = Flask(__name__)
 
 # Telegram bot (lazy initialization)
 telegram_app = None
+_initialized = False
 
-def get_telegram_app():
-    """Get or create telegram application"""
-    global telegram_app
+async def initialize_telegram_app():
+    """Initialize telegram application (async)"""
+    global telegram_app, _initialized
     
     if telegram_app is None:
         logger.info("Initializing Telegram bot...")
@@ -39,7 +40,21 @@ def get_telegram_app():
         
         bot_instance = OlimpiadaBot()
         telegram_app = bot_instance.application
-        logger.info("Bot initialized successfully")
+        
+        # Initialize the application
+        if not _initialized:
+            await telegram_app.initialize()
+            _initialized = True
+            logger.info("Bot initialized successfully")
+    
+    return telegram_app
+
+def get_telegram_app():
+    """Get or create telegram application (sync wrapper)"""
+    global telegram_app
+    
+    if telegram_app is None:
+        asyncio.run(initialize_telegram_app())
     
     return telegram_app
 
@@ -78,12 +93,15 @@ def webhook():
         update = Update.de_json(update_data, bot_app.bot)
         
         # Process update in async context
-        asyncio.run(bot_app.process_update(update))
+        async def process():
+            await bot_app.process_update(update)
+        
+        asyncio.run(process())
         
         return jsonify({'status': 'ok'}), 200
         
     except Exception as e:
-        logger.error(f"Error processing webhook: {e}")
+        logger.error(f"Error processing webhook: {e}", exc_info=True)
         return jsonify({'error': str(e)}), 500
 
 @app.route('/set-webhook', methods=['GET', 'POST'])
