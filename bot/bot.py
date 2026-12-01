@@ -712,7 +712,19 @@ class OlimpiadaBot:
     
     def run(self):
         """Run the bot with optimized polling"""
+        import asyncio
+        import sys
+        
         logger.info("Bot started...")
+        
+        # Python 3.14+ uchun event loop yaratish
+        if sys.version_info >= (3, 10):
+            try:
+                loop = asyncio.get_event_loop()
+            except RuntimeError:
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+        
         # Tezlashtirish: polling interval ni kamaytirish
         self.application.run_polling(
             allowed_updates=Update.ALL_TYPES,

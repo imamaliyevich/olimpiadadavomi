@@ -11,7 +11,7 @@ git add .
 
 echo.
 echo [2/3] Git commit...
-git commit -m "Fix: Use Python 3.11.0 and psycopg2-binary 2.9.10 for Render"
+git commit -m "Fix: Python 3.14 asyncio event loop + force Python 3.11"
 
 echo.
 echo [3/3] Git push...

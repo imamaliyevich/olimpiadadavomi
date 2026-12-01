@@ -2,9 +2,10 @@ services:
   - type: web
     name: olimpiada-bot
     env: python
+    runtime: python
     region: frankfurt
     plan: free
-    buildCommand: bash .render-build.sh
+    buildCommand: pip install -r requirements.txt
     startCommand: python manage.py runbot
     envVars:
       - key: TELEGRAM_BOT_TOKEN
@@ -20,4 +21,4 @@ services:
       - key: DEBUG
         value: "False"
       - key: PYTHON_VERSION
-        value: "3.11.0"
+        value: "3.11"
