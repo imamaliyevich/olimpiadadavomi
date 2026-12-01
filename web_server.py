@@ -3,11 +3,19 @@ Web server for Render.com health checks
 Bot runs in background thread
 """
 import os
-import threading
+import sys
+import logging
+from threading import Thread
 from flask import Flask, jsonify
-from bot.bot import get_bot
+
+# Setup logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
+
+# Global variable to track bot status
+bot_status = {'running': False, 'error': None}
 
 @app.route('/')
 def home():
@@ -15,7 +23,8 @@ def home():
     return jsonify({
         'status': 'ok',
         'service': 'Olimpiada Telegram Bot',
-        'message': 'Bot is running'
+        'message': 'Bot is running',
+        'bot_status': bot_status
     })
 
 @app.route('/health')
@@ -30,14 +39,35 @@ def ping():
 
 def run_bot():
     """Run telegram bot in background"""
-    bot = get_bot()
-    bot.run()
+    try:
+        logger.info("Starting Telegram bot in background thread...")
+        from bot.bot import get_bot
+        
+        bot = get_bot()
+        bot_status['running'] = True
+        bot.run()
+    except Exception as e:
+        logger.error(f"Error running bot: {e}")
+        bot_status['error'] = str(e)
+        bot_status['running'] = False
 
 if __name__ == '__main__':
     # Start bot in background thread
-    bot_thread = threading.Thread(target=run_bot, daemon=True)
+    logger.info("Starting bot thread...")
+    bot_thread = Thread(target=run_bot, daemon=True)
     bot_thread.start()
     
-    # Start Flask web server
+    # Give bot time to start
+    import time
+    time.sleep(3)
+    
+    # Start Flask web server on main thread
     port = int(os.environ.get('PORT', 10000))
-    app.run(host='0.0.0.0', port=port, debug=False)
+    logger.info(f"Starting Flask web server on port {port}...")
+    
+    app.run(
+        host='0.0.0.0', 
+        port=port, 
+        debug=False,
+        use_reloader=False  # Important: prevent double bot instances
+    )
