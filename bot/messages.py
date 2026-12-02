@@ -160,6 +160,8 @@ def get_message(language: str, key: str, **kwargs) -> str:
 
 def format_admin_notification(reg_id: int, data: dict) -> str:
     """Format admin notification message"""
+    from .utils import format_datetime
+    
     specialty_text = ""
     if data.get('specialty_subject1') or data.get('specialty_subject2'):
         specialty_text = f"\n📖 Ixtisoslik fanlar: {data.get('specialty_subject1', '—')}, {data.get('specialty_subject2', '—')}"
@@ -175,7 +177,7 @@ def format_admin_notification(reg_id: int, data: dict) -> str:
 👨‍👩‍👧 Ota-ona: {data.get('parent', '—')}
 📱 Telefon: {data.get('phone', '—')}
 📞 Qo'shimcha: {data.get('extra_phone', '—')}{specialty_text}
-🕐 Sana: {data.get('created_at', '—')}
+🕐 Sana: {format_datetime(data.get('created_at', '—'))}
 """
 
 def format_statistics(stats: dict) -> str:

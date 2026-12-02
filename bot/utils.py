@@ -16,19 +16,28 @@ def validate_phone(phone: str) -> bool:
     return bool(re.match(pattern, phone))
 
 def format_datetime(dt_string: str) -> str:
-    """Format datetime string to remove timezone"""
+    """Format datetime string to Tashkent timezone (UTC+5)"""
     if not dt_string:
         return ''
     
     try:
+        from datetime import timedelta, timezone
+        
         # Parse ISO format datetime
         if isinstance(dt_string, str):
-            # Remove timezone info if present
+            # Parse the datetime
             if 'T' in dt_string:
-                dt_string = dt_string.split('T')[0] + ' ' + dt_string.split('T')[1].split('+')[0].split('.')[0]
+                # Remove microseconds and timezone if present
+                dt_clean = dt_string.split('.')[0].replace('T', ' ')
+                dt = datetime.fromisoformat(dt_clean)
+                
+                # Assuming the stored datetime is in UTC, add 5 hours for Tashkent
+                tashkent_dt = dt + timedelta(hours=5)
+                
+                return tashkent_dt.strftime('%Y-%m-%d %H:%M:%S')
             return dt_string
         return str(dt_string)
-    except Exception:
+    except Exception as e:
         return str(dt_string)
 
 def export_to_excel(registrations: list, filename_prefix: str) -> str:

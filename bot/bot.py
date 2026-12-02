@@ -605,7 +605,10 @@ class OlimpiadaBot:
             await query.edit_message_text("❌ Xatolik: Ma'lumotlar to'liq emas. Qaytadan urinib ko'ring.")
             return ConversationHandler.END
         
-        reg_data['created_at'] = datetime.now().isoformat()
+        # Set created_at with Tashkent timezone (UTC+5)
+        from datetime import timedelta, timezone
+        tashkent_tz = timezone(timedelta(hours=5))
+        reg_data['created_at'] = datetime.now(tashkent_tz).isoformat()
         
         # Save to database
         try:
