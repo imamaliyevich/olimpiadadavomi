@@ -138,10 +138,13 @@ def get_admin_keyboard():
             InlineKeyboardButton("6-sinf", callback_data='admin_grade_6'),
             InlineKeyboardButton("7-sinf", callback_data='admin_grade_7')
         ],
-        # 7-qator: 8 va 9-sinf
+        # 7-qator: 8, 9, 10-sinf
         [
             InlineKeyboardButton("8-sinf", callback_data='admin_grade_8'),
             InlineKeyboardButton("9-sinf", callback_data='admin_grade_9')
+        ],
+        [
+            InlineKeyboardButton("10-sinf", callback_data='admin_grade_10')
         ],
         [
             InlineKeyboardButton("📢 Xabar yuborish", callback_data='admin_broadcast')
@@ -176,10 +179,13 @@ def get_grade_keyboard(language='uz'):
                 InlineKeyboardButton("6-sinf", callback_data='grade_6'),
                 InlineKeyboardButton("7-sinf", callback_data='grade_7')
             ],
-            # 4-qator: 8 va 9 sinf (keng, 2 qator)
+            # 4-qator: 8, 9, 10 sinf
             [
                 InlineKeyboardButton("8-sinf", callback_data='grade_8'),
                 InlineKeyboardButton("9-sinf", callback_data='grade_9')
+            ],
+            [
+                InlineKeyboardButton("10-sinf", callback_data='grade_10')
             ]
         ]
     else:
@@ -207,6 +213,9 @@ def get_grade_keyboard(language='uz'):
             [
                 InlineKeyboardButton("8 класс", callback_data='grade_8'),
                 InlineKeyboardButton("9 класс", callback_data='grade_9')
+            ],
+            [
+                InlineKeyboardButton("10 класс", callback_data='grade_10')
             ]
         ]
     return InlineKeyboardMarkup(keyboard)
@@ -267,3 +276,43 @@ def get_new_registration_keyboard(language='uz'):
         ]
     return InlineKeyboardMarkup(keyboard)
 
+
+# Specialty subjects keyboard for grades 8, 9, 10
+def get_specialty_subjects_keyboard(language='uz', exclude_subject=None):
+    """Get specialty subjects keyboard, optionally excluding a subject"""
+    if language == 'uz':
+        subjects = [
+            ("📐 Matematika", "specialty_matematika"),
+            ("⚡ Fizika", "specialty_fizika"),
+            ("📜 Tarix", "specialty_tarix"),
+            ("📝 Ona tili", "specialty_ona_tili"),
+            ("🇬🇧 Ingliz tili", "specialty_ingliz_tili"),
+            ("🇷🇺 Rus tili", "specialty_rus_tili"),
+            ("⚖️ Huquq", "specialty_huquq"),
+            ("🧪 Kimyo", "specialty_kimyo"),
+            ("🧬 Biologiya", "specialty_biologiya")
+        ]
+    else:
+        subjects = [
+            ("📐 Математика", "specialty_matematika"),
+            ("⚡ Физика", "specialty_fizika"),
+            ("📜 История", "specialty_tarix"),
+            ("📝 Родной язык", "specialty_ona_tili"),
+            ("🇬🇧 Английский язык", "specialty_ingliz_tili"),
+            ("🇷🇺 Русский язык", "specialty_rus_tili"),
+            ("⚖️ Право", "specialty_huquq"),
+            ("🧪 Химия", "specialty_kimyo"),
+            ("🧬 Биология", "specialty_biologiya")
+        ]
+    
+    # Filter out excluded subject if specified
+    if exclude_subject:
+        subjects = [(name, data) for name, data in subjects if data != exclude_subject]
+    
+    # Arrange in 2 columns
+    keyboard = []
+    for i in range(0, len(subjects), 2):
+        row = [InlineKeyboardButton(name, callback_data=data) for name, data in subjects[i:i+2]]
+        keyboard.append(row)
+    
+    return InlineKeyboardMarkup(keyboard)

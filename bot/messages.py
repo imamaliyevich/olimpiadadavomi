@@ -9,6 +9,20 @@ MESSAGES = {
 
 Bu Eljas School xususiy maktabining rasmiy olimpiada boti.
 
+🎓 101 TA GRANT TANLOVI!
+
+🏆 Grant va mukofotlar:
+
+🔹1 ta — 100% grant + 1 000 000 so'm pul mukofoti
+🔹10 ta — 100% grant
+🔹10 ta — 50% grant
+🔹30 ta — 30% grant
+🔹50 ta — 20% grant
+
+📅 Sana: 27-dekabr
+🕗 Vaqt: 08:00
+📍 Manzil: Eljas School maktabi
+
 Ushbu bot orqali grantlar yutib olish uchun olimpiadadan ro'yxatdan o'tish kerak.
 
 Davom etish uchun tilni tanlang 👇
@@ -22,6 +36,10 @@ Kanalga a'zo bo'lib, "✅ A'zo bo'ldim, tekshirish" tugmasini bosing.
         'already_registered': "❌ Siz allaqachon ro'yxatdan o'tgansiz. Qayta ro'yxatdan o'tish mumkin emas.",
         'ask_fullname': "👤 Iltimos, to'liq ism-familiyangizni kiriting:",
         'ask_grade': "📚 Qaysi sinfda o'qiysiz? Tanlang:",
+        'ask_specialty': "📖 Mutaxassislik fanlaringizni tanlang (2 ta fan):",
+        'specialty_first': "1️⃣ Birinchi mutaxassislik fanini tanlang:",
+        'specialty_second': "2️⃣ Ikkinchi mutaxassislik fanini tanlang:",
+        'specialty_same_error': "❌ Bir xil fanni ikki marta tanlay olmaysiz. Iltimos, boshqa fan tanlang:",
         'ask_education_language': "🌐 Ta'lim tilini tanlang:",
         'ask_school': "🏫 Hozirda qaysi maktabda tahsil olyapsiz?",
         'ask_parent': "👨‍👩‍👧 Ota-onangizning to'liq ism-familiyasini kiriting:",
@@ -38,6 +56,7 @@ Kanalga a'zo bo'lib, "✅ A'zo bo'ldim, tekshirish" tugmasini bosing.
 👨‍👩‍👧 Ota-ona: {parent}
 📱 Telefon: {phone}
 📞 Qo'shimcha: {extra_phone}
+{specialty_text}
 
 Ma'lumotlaringiz to'g'riligiga ishonchingiz komilmi?
 """,
@@ -63,6 +82,20 @@ Omad tilaymiz! 🍀
 
 Это официальный бот олимпиады частной школы Eljas School.
 
+🎓 101 ГРАНТОВЫЙ КОНКУРС!
+
+🏆 Гранты и призы:
+
+🔹1 — 100% грант + 1 000 000 сум денежный приз
+🔹10 — 100% грант
+🔹10 — 50% грант
+🔹30 — 30% грант
+🔹50 — 20% грант
+
+📅 Дата: 27 декабря
+🕗 Время: 08:00
+📍 Адрес: школа Eljas School
+
 Через этот бот необходимо зарегистрироваться на олимпиаду, чтобы выиграть гранты.
 
 Выберите язык для продолжения 👇
@@ -76,6 +109,10 @@ Omad tilaymiz! 🍀
         'already_registered': "❌ Вы уже зарегистрированы. Повторная регистрация невозможна.",
         'ask_fullname': "👤 Пожалуйста, введите вашу полную Ф.И.О:",
         'ask_grade': "📚 В каком классе вы учитесь? Выберите:",
+        'ask_specialty': "📖 Выберите ваши специальные предметы (2 предмета):",
+        'specialty_first': "1️⃣ Выберите первый специальный предмет:",
+        'specialty_second': "2️⃣ Выберите второй специальный предмет:",
+        'specialty_same_error': "❌ Нельзя выбрать один и тот же предмет дважды. Пожалуйста, выберите другой предмет:",
         'ask_education_language': "🌐 Выберите язык обучения:",
         'ask_school': "🏫 В какой школе вы сейчас учитесь?",
         'ask_parent': "👨‍👩‍👧 Введите полную Ф.И.О вашего родителя:",
@@ -92,6 +129,7 @@ Omad tilaymiz! 🍀
 👨‍👩‍👧 Родитель: {parent}
 📱 Телефон: {phone}
 📞 Доп. телефон: {extra_phone}
+{specialty_text}
 
 Вы уверены, что данные верны?
 """,
@@ -122,6 +160,10 @@ def get_message(language: str, key: str, **kwargs) -> str:
 
 def format_admin_notification(reg_id: int, data: dict) -> str:
     """Format admin notification message"""
+    specialty_text = ""
+    if data.get('specialty_subject1') or data.get('specialty_subject2'):
+        specialty_text = f"\n📖 Ixtisoslik fanlar: {data.get('specialty_subject1', '—')}, {data.get('specialty_subject2', '—')}"
+    
     return f"""
 🆕 Yangi ro'yxatdan o'tish!
 
@@ -132,7 +174,7 @@ def format_admin_notification(reg_id: int, data: dict) -> str:
 🏫 Maktab: {data.get('school', '—')}
 👨‍👩‍👧 Ota-ona: {data.get('parent', '—')}
 📱 Telefon: {data.get('phone', '—')}
-📞 Qo'shimcha: {data.get('extra_phone', '—')}
+📞 Qo'shimcha: {data.get('extra_phone', '—')}{specialty_text}
 🕐 Sana: {data.get('created_at', '—')}
 """
 
@@ -142,7 +184,7 @@ def format_statistics(stats: dict) -> str:
     
     grades = ['1-sinf (UZ)', '1-sinf (RU)', '2-sinf (UZ)', '2-sinf (RU)', 
               '3-sinf', '4-sinf (UZ)', '4-sinf (RU)', '5-sinf', '6-sinf', 
-              '7-sinf', '8-sinf', '9-sinf']
+              '7-sinf', '8-sinf', '9-sinf', '10-sinf']
     
     for grade in grades:
         count = stats['by_grade'].get(grade, 0)

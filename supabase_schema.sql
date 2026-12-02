@@ -22,6 +22,8 @@ CREATE TABLE IF NOT EXISTS registrations (
     parent VARCHAR(255) NOT NULL,
     phone VARCHAR(20) NOT NULL,
     extra_phone VARCHAR(20),
+    specialty_subject1 VARCHAR(100),
+    specialty_subject2 VARCHAR(100),
     language VARCHAR(5) DEFAULT 'uz',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     FOREIGN KEY (telegram_id) REFERENCES users(telegram_id) ON DELETE CASCADE
@@ -65,3 +67,5 @@ COMMENT ON COLUMN users.language IS 'User interface language (uz/ru)';
 COMMENT ON COLUMN users.is_registered IS 'Whether user has completed registration';
 COMMENT ON COLUMN registrations.grade IS 'Grade level (e.g., 1-sinf, 2-sinf (UZ))';
 COMMENT ON COLUMN registrations.education_language IS 'Education language (Uzbek/Rus)';
+COMMENT ON COLUMN registrations.specialty_subject1 IS 'First specialty subject for grades 8-10';
+COMMENT ON COLUMN registrations.specialty_subject2 IS 'Second specialty subject for grades 8-10';

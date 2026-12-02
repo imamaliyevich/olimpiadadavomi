@@ -84,8 +84,8 @@ class Database:
         """Create new registration"""
         query = """
             INSERT INTO registrations 
-            (telegram_id, language, fullname, grade, education_language, school, parent, phone, extra_phone, created_at)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            (telegram_id, language, fullname, grade, education_language, school, parent, phone, extra_phone, specialty_subject1, specialty_subject2, created_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING *
         """
         params = (
@@ -98,6 +98,8 @@ class Database:
             user_data.get('parent'),
             user_data.get('phone'),
             user_data.get('extra_phone'),
+            user_data.get('specialty_subject1'),
+            user_data.get('specialty_subject2'),
             user_data.get('created_at')
         )
         result = self._execute_query(query, params)
