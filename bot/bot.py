@@ -329,6 +329,33 @@ class OlimpiadaBot:
         context.user_data['registration']['specialty_subject1'] = subject
         context.user_data['first_specialty_data'] = query.data
         
+        # Tahrirlash rejimida bo'lsa
+        if context.user_data.get('editing_specialty') == 1:
+            context.user_data['editing_specialty'] = None
+            context.user_data['editing_field'] = None
+            await query.message.delete()
+            # Send confirmation in new message
+            specialty_text = ""
+            if context.user_data['registration'].get('specialty_subject1'):
+                specialty_text = f"\n📖 Ixtisoslik fanlar: {context.user_data['registration'].get('specialty_subject1', '—')}, {context.user_data['registration'].get('specialty_subject2', '—')}"
+            
+            await context.bot.send_message(
+                chat_id=query.from_user.id,
+                text=get_message(
+                    language, 'confirm_data',
+                    fullname=context.user_data['registration'].get('fullname', '—'),
+                    grade=context.user_data['registration'].get('grade', '—'),
+                    education_language=context.user_data['registration'].get('education_language', '—'),
+                    school=context.user_data['registration'].get('school', '—'),
+                    parent=context.user_data['registration'].get('parent', '—'),
+                    phone=context.user_data['registration'].get('phone', '—'),
+                    extra_phone=context.user_data['registration'].get('extra_phone', '—'),
+                    specialty_text=specialty_text
+                ),
+                reply_markup=get_confirmation_keyboard(language)
+            )
+            return CONFIRM
+        
         # Ask for second specialty subject (excluding the first one)
         await query.edit_message_text(
             get_message(language, 'specialty_second'),
@@ -355,6 +382,33 @@ class OlimpiadaBot:
         
         # Save second subject
         context.user_data['registration']['specialty_subject2'] = subject
+        
+        # Tahrirlash rejimida bo'lsa
+        if context.user_data.get('editing_specialty') == 2:
+            context.user_data['editing_specialty'] = None
+            context.user_data['editing_field'] = None
+            await query.message.delete()
+            # Send confirmation in new message
+            specialty_text = ""
+            if context.user_data['registration'].get('specialty_subject1'):
+                specialty_text = f"\n📖 Ixtisoslik fanlar: {context.user_data['registration'].get('specialty_subject1', '—')}, {context.user_data['registration'].get('specialty_subject2', '—')}"
+            
+            await context.bot.send_message(
+                chat_id=query.from_user.id,
+                text=get_message(
+                    language, 'confirm_data',
+                    fullname=context.user_data['registration'].get('fullname', '—'),
+                    grade=context.user_data['registration'].get('grade', '—'),
+                    education_language=context.user_data['registration'].get('education_language', '—'),
+                    school=context.user_data['registration'].get('school', '—'),
+                    parent=context.user_data['registration'].get('parent', '—'),
+                    phone=context.user_data['registration'].get('phone', '—'),
+                    extra_phone=context.user_data['registration'].get('extra_phone', '—'),
+                    specialty_text=specialty_text
+                ),
+                reply_markup=get_confirmation_keyboard(language)
+            )
+            return CONFIRM
         
         # Ask for education language
         await query.edit_message_text(
@@ -592,9 +646,13 @@ class OlimpiadaBot:
         
         language = context.user_data.get('language', 'uz')
         
+        # Check if user has specialty subjects (8-9-10 grade)
+        grade = context.user_data.get('registration', {}).get('grade', '')
+        has_specialty = any(g in grade for g in ['8-sinf', '9-sinf', '10-sinf'])
+        
         await query.edit_message_text(
             get_message(language, 'edit_field'),
-            reply_markup=get_edit_keyboard(language)
+            reply_markup=get_edit_keyboard(language, has_specialty=has_specialty)
         )
         
         return CONFIRM
@@ -650,6 +708,23 @@ class OlimpiadaBot:
             )
             await query.message.delete()
             return EXTRA_PHONE
+        elif field == 'specialty1':
+            # Edit first specialty subject
+            await query.edit_message_text(
+                get_message(language, 'specialty_first'),
+                reply_markup=get_specialty_subjects_keyboard(language)
+            )
+            context.user_data['editing_specialty'] = 1
+            return SPECIALTY_FIRST
+        elif field == 'specialty2':
+            # Edit second specialty subject (exclude first one)
+            first_subject_data = context.user_data.get('first_specialty_data')
+            await query.edit_message_text(
+                get_message(language, 'specialty_second'),
+                reply_markup=get_specialty_subjects_keyboard(language, exclude_subject=first_subject_data)
+            )
+            context.user_data['editing_specialty'] = 2
+            return SPECIALTY_SECOND
         
         return CONFIRM
     

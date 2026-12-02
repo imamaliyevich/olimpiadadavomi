@@ -58,7 +58,8 @@ def get_confirmation_keyboard(language='uz'):
     return InlineKeyboardMarkup(keyboard)
 
 # Edit field selection keyboard - IKKI QATOR
-def get_edit_keyboard(language='uz'):
+def get_edit_keyboard(language='uz', has_specialty=False):
+    """Get edit keyboard, with specialty subjects if applicable"""
     if language == 'uz':
         keyboard = [
             [
@@ -75,11 +76,18 @@ def get_edit_keyboard(language='uz'):
             ],
             [
                 InlineKeyboardButton("📞 Qo'shimcha telefon", callback_data='edit_extra_phone')
-            ],
-            [
-                InlineKeyboardButton("🔙 Orqaga", callback_data='back_to_confirm')
             ]
         ]
+        # Add specialty subjects buttons if applicable
+        if has_specialty:
+            keyboard.append([
+                InlineKeyboardButton("📖 1-fan", callback_data='edit_specialty1'),
+                InlineKeyboardButton("📖 2-fan", callback_data='edit_specialty2')
+            ])
+        
+        keyboard.append([
+            InlineKeyboardButton("🔙 Orqaga", callback_data='back_to_confirm')
+        ])
     else:
         keyboard = [
             [
@@ -96,11 +104,19 @@ def get_edit_keyboard(language='uz'):
             ],
             [
                 InlineKeyboardButton("📞 Доп. телефон", callback_data='edit_extra_phone')
-            ],
-            [
-                InlineKeyboardButton("🔙 Назад", callback_data='back_to_confirm')
             ]
         ]
+        # Add specialty subjects buttons if applicable
+        if has_specialty:
+            keyboard.append([
+                InlineKeyboardButton("📖 1-предмет", callback_data='edit_specialty1'),
+                InlineKeyboardButton("📖 2-предмет", callback_data='edit_specialty2')
+            ])
+        
+        keyboard.append([
+            InlineKeyboardButton("🔙 Назад", callback_data='back_to_confirm')
+        ])
+    
     return InlineKeyboardMarkup(keyboard)
 
 # Admin panel keyboard - TARTIB BILAN 4 QATOR
