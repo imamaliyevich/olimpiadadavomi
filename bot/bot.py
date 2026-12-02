@@ -33,7 +33,11 @@ logger = logging.getLogger(__name__)
 # Get configuration
 BOT_TOKEN = os.getenv('TELEGRAM_BOT_TOKEN')
 ADMIN_USER_ID = int(os.getenv('ADMIN_USER_ID', 0))
+ADMIN_USER_ID_2 = int(os.getenv('ADMIN_USER_ID_2', 0))
 CHANNEL_USERNAME = os.getenv('CHANNEL_USERNAME', '@Eljas_school')
+
+# Admin IDs list
+ADMIN_IDS = [ADMIN_USER_ID, ADMIN_USER_ID_2]
 
 # Conversation states
 (LANGUAGE, SUBSCRIPTION, FULLNAME, GRADE, SPECIALTY_FIRST, SPECIALTY_SECOND, EDU_LANGUAGE, 
@@ -125,7 +129,7 @@ class OlimpiadaBot:
             db.create_user(user.id, user.username)
         
         # Admin uchun faqat Admin Panel
-        if user.id == ADMIN_USER_ID:
+        if user.id in ADMIN_IDS:
             await update.message.reply_text(
                 "👨‍💼 Admin Panel",
                 reply_markup=get_admin_keyboard()
@@ -564,11 +568,14 @@ class OlimpiadaBot:
                 
                 # Notify admin
                 admin_message = format_admin_notification(result[0]['id'], reg_data)
-                try:
-                    await context.bot.send_message(chat_id=ADMIN_USER_ID, text=admin_message)
-                    logger.info(f"Admin notification sent successfully")
-                except Exception as e:
-                    logger.error(f"Error sending admin notification: {e}")
+                # Barcha admin'larga yuborish
+                for admin_id in ADMIN_IDS:
+                    if admin_id > 0:  # 0 bo'lmagan ID lar
+                        try:
+                            await context.bot.send_message(chat_id=admin_id, text=admin_message)
+                            logger.info(f"Admin notification sent to {admin_id}")
+                        except Exception as e:
+                            logger.error(f"Error sending admin notification to {admin_id}: {e}")
             else:
                 logger.error("Database returned empty result")
                 await query.edit_message_text("❌ Xatolik yuz berdi. Iltimos, qaytadan urinib ko'ring.")
@@ -650,7 +657,7 @@ class OlimpiadaBot:
         """Handle /admin command"""
         user_id = update.effective_user.id
         
-        if user_id != ADMIN_USER_ID:
+        if user_id not in ADMIN_IDS:
             await update.message.reply_text("❌ Sizda admin huquqlari yo'q.")
             return
         
@@ -666,7 +673,7 @@ class OlimpiadaBot:
         
         user_id = query.from_user.id
         
-        if user_id != ADMIN_USER_ID:
+        if user_id not in ADMIN_IDS:
             await query.answer("❌ Sizda admin huquqlari yo'q.", show_alert=True)
             return
         
@@ -704,14 +711,20 @@ class OlimpiadaBot:
             if registrations and len(registrations) > 0:
                 try:
                     file_path = export_to_excel(registrations, 'Barcha_royxat')
-                    # Admin'ning o'ziga yuborish (ADMIN_USER_ID)
-                    with open(file_path, 'rb') as file:
-                        await context.bot.send_document(
-                            chat_id=ADMIN_USER_ID,
-                            document=file,
-                            filename=f"Barcha_royxat_{datetime.now().strftime('%Y-%m-%d')}.xlsx",
-                            caption=f"📊 Jami: {len(registrations)} ta ro'yxatdan o'tgan"
-                        )
+                    # Barcha admin'larga yuborish
+                    for admin_id in ADMIN_IDS:
+                        if admin_id > 0:  # 0 bo'lmagan ID lar
+                            try:
+                                with open(file_path, 'rb') as file:
+                                    await context.bot.send_document(
+                                        chat_id=admin_id,
+                                        document=file,
+                                        filename=f"Barcha_royxat_{datetime.now().strftime('%Y-%m-%d')}.xlsx",
+                                        caption=f"📊 Jami: {len(registrations)} ta ro'yxatdan o'tgan"
+                                    )
+                            except Exception as e:
+                                logger.error(f"Error sending to admin {admin_id}: {e}")
+                    
                     os.remove(file_path)
                     # Muvaffaqiyatli yuborildi deb javob berish (alert emas)
                     await query.answer("✅ Excel file yuborildi!", show_alert=False)
@@ -734,14 +747,20 @@ class OlimpiadaBot:
             if registrations and len(registrations) > 0:
                 try:
                     file_path = export_to_excel(registrations, grade_name)
-                    # Admin'ning o'ziga yuborish (ADMIN_USER_ID)
-                    with open(file_path, 'rb') as file:
-                        await context.bot.send_document(
-                            chat_id=ADMIN_USER_ID,
-                            document=file,
-                            filename=f"{grade_name}_{datetime.now().strftime('%Y-%m-%d')}.xlsx",
-                            caption=f"📚 {grade_name}: {len(registrations)} ta o'quvchi"
-                        )
+                    # Barcha admin'larga yuborish
+                    for admin_id in ADMIN_IDS:
+                        if admin_id > 0:  # 0 bo'lmagan ID lar
+                            try:
+                                with open(file_path, 'rb') as file:
+                                    await context.bot.send_document(
+                                        chat_id=admin_id,
+                                        document=file,
+                                        filename=f"{grade_name}_{datetime.now().strftime('%Y-%m-%d')}.xlsx",
+                                        caption=f"📚 {grade_name}: {len(registrations)} ta o'quvchi"
+                                    )
+                            except Exception as e:
+                                logger.error(f"Error sending to admin {admin_id}: {e}")
+                    
                     os.remove(file_path)
                     # Muvaffaqiyatli yuborildi deb javob berish (alert emas)
                     await query.answer("✅ Excel file yuborildi!", show_alert=False)

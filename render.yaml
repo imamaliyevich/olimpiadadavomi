@@ -12,6 +12,8 @@ services:
         sync: false
       - key: ADMIN_USER_ID
         sync: false
+      - key: ADMIN_USER_ID_2
+        sync: false
       - key: CHANNEL_USERNAME
         sync: false
       - key: DATABASE_URL
