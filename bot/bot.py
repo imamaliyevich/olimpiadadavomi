@@ -467,9 +467,9 @@ class OlimpiadaBot:
         
         context.user_data['registration']['school'] = school
         
-        # Check if school name contains "eljas" (case insensitive, any alphabet)
+        # Check if school name contains "eljas" (case insensitive, any form)
         school_lower = school.lower()
-        is_eljas = any(word in school_lower for word in ['eljas', 'элжас', 'елжас', 'eljas school', 'eljas-school'])
+        is_eljas = 'eljas' in school_lower
         
         if is_eljas:
             # Show warning for Eljas School students
