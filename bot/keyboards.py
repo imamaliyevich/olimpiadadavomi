@@ -332,3 +332,18 @@ def get_specialty_subjects_keyboard(language='uz', exclude_subject=None):
         keyboard.append(row)
     
     return InlineKeyboardMarkup(keyboard)
+
+# Eljas warning confirmation keyboard
+def get_eljas_warning_keyboard(language='uz'):
+    """Get keyboard for Eljas School warning"""
+    if language == 'uz':
+        keyboard = [
+            [InlineKeyboardButton("✅ Davom etish (boshqa maktab)", callback_data='continue_registration')],
+            [InlineKeyboardButton("❌ To'xtatish (Eljas School)", callback_data='stop_registration')]
+        ]
+    else:
+        keyboard = [
+            [InlineKeyboardButton("✅ Продолжить (другая школа)", callback_data='continue_registration')],
+            [InlineKeyboardButton("❌ Остановить (Eljas School)", callback_data='stop_registration')]
+        ]
+    return InlineKeyboardMarkup(keyboard)

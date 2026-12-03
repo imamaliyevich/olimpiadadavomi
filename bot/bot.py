@@ -97,7 +97,8 @@ class OlimpiadaBot:
                     CallbackQueryHandler(self.confirm_registration, pattern='^confirm_yes$'),
                     CallbackQueryHandler(self.edit_data, pattern='^confirm_edit$'),
                     CallbackQueryHandler(self.edit_field, pattern='^edit_'),
-                    CallbackQueryHandler(self.show_confirmation, pattern='^back_to_confirm$')
+                    CallbackQueryHandler(self.show_confirmation, pattern='^back_to_confirm$'),
+                    CallbackQueryHandler(self.handle_eljas_decision, pattern='^(continue|stop)_registration$')
                 ],
             },
             fallbacks=[CommandHandler("start", self.start_command)],
@@ -466,6 +467,19 @@ class OlimpiadaBot:
         
         context.user_data['registration']['school'] = school
         
+        # Check if school name contains "eljas" (case insensitive, any alphabet)
+        school_lower = school.lower()
+        is_eljas = any(word in school_lower for word in ['eljas', 'элжас', 'елжас', 'eljas school', 'eljas-school'])
+        
+        if is_eljas:
+            # Show warning for Eljas School students
+            await update.message.reply_text(
+                get_message(language, 'eljas_warning'),
+                reply_markup=get_eljas_warning_keyboard(language)
+            )
+            context.user_data['waiting_eljas_decision'] = True
+            return CONFIRM  # Wait for button press
+        
         # Tahrirlash rejimida bo'lsa, tasdiqlash sahifasiga qaytish
         if context.user_data.get('editing_field') == 'school':
             context.user_data['editing_field'] = None
@@ -476,6 +490,40 @@ class OlimpiadaBot:
         await update.message.reply_text(get_message(language, 'ask_parent'))
         
         return PARENT
+    
+    async def handle_eljas_decision(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle Eljas School warning decision"""
+        query = update.callback_query
+        await query.answer()
+        
+        language = context.user_data.get('language', 'uz')
+        
+        if query.data == 'stop_registration':
+            # Student confirmed they are from Eljas School - stop registration
+            if language == 'uz':
+                await query.edit_message_text(
+                    "❌ Ro'yxatdan o'tish to'xtatildi.\n\n"
+                    "Eljas School o'quvchilari uchun bu tanlov ochiq emas.\n\n"
+                    "Rahmat!"
+                )
+            else:
+                await query.edit_message_text(
+                    "❌ Регистрация остановлена.\n\n"
+                    "Этот конкурс недоступен для учеников Eljas School.\n\n"
+                    "Спасибо!"
+                )
+            return ConversationHandler.END
+        
+        elif query.data == 'continue_registration':
+            # Student confirmed they are from another school - continue
+            context.user_data['waiting_eljas_decision'] = False
+            
+            # Ask for parent name
+            await query.edit_message_text(get_message(language, 'ask_parent'))
+            
+            return PARENT
+        
+        return CONFIRM
     
     async def receive_parent(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Receive parent's full name"""

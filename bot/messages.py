@@ -42,6 +42,17 @@ Kanalga a'zo bo'lib, "✅ A'zo bo'ldim, tekshirish" tugmasini bosing.
         'specialty_same_error': "❌ Bir xil fanni ikki marta tanlay olmaysiz. Iltimos, boshqa fan tanlang:",
         'ask_education_language': "🌐 Ta'lim tilini tanlang:",
         'ask_school': "🏫 Hozirda qaysi maktabda tahsil olyapsiz?",
+        'eljas_warning': """
+⚠️ DIQQAT!
+
+Eljas School o'quvchilari ushbu grant tanlovida qatnasha olmaydilar.
+
+Boshqa maktabda o'qiyotgan o'quvchilar uchun tanlov davom etadi.
+
+Agar siz Eljas School o'quvchisi bo'lsangiz, ro'yxatdan o'tishni to'xtating.
+
+🔽 Agar boshqa maktab o'quvchisi bo'lsangiz, "Davom etish" tugmasini bosing.
+""",
         'ask_parent': "👨‍👩‍👧 Ota-onangizning to'liq ism-familiyasini kiriting:",
         'ask_phone': "📱 Telefon raqamingizni kiriting yoki 'Raqamni ulashish' tugmasini bosing:",
         'ask_extra_phone': "📞 Qo'shimcha telefon raqami:\n\n(Yoki 'O'tkazib yuborish' tugmasini bosing)",
@@ -115,6 +126,17 @@ Omad tilaymiz! 🍀
         'specialty_same_error': "❌ Нельзя выбрать один и тот же предмет дважды. Пожалуйста, выберите другой предмет:",
         'ask_education_language': "🌐 Выберите язык обучения:",
         'ask_school': "🏫 В какой школе вы сейчас учитесь?",
+        'eljas_warning': """
+⚠️ ВНИМАНИЕ!
+
+Ученики Eljas School не могут участвовать в этом грантовом конкурсе.
+
+Конкурс продолжается для учеников других школ.
+
+Если вы ученик Eljas School, прекратите регистрацию.
+
+🔽 Если вы учитесь в другой школе, нажмите кнопку "Продолжить".
+""",
         'ask_parent': "👨‍👩‍👧 Введите полную Ф.И.О вашего родителя:",
         'ask_phone': "📱 Введите номер телефона или нажмите 'Поделиться номером':",
         'ask_extra_phone': "📞 Дополнительный номер телефона:\n\n(Или нажмите 'Пропустить')",

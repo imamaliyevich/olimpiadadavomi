@@ -42,45 +42,105 @@ def format_datetime(dt_string: str) -> str:
         return str(dt_string)
 
 def export_to_excel(registrations: list, filename_prefix: str) -> str:
-    """Export registrations to Excel file"""
+    """Export registrations to Excel file with organized sheets"""
     wb = Workbook()
-    ws = wb.active
-    ws.title = "Ro'yxat"
     
-    # Define headers
-    headers = ['#', 'F.I.SH', 'Sinf', "Ta'lim tili", 'Maktab', 
-               'Ota-ona F.I.SH', 'Telefon', "Qo'shimcha telefon", 'Sana']
+    # Remove default sheet
+    if 'Sheet' in wb.sheetnames:
+        wb.remove(wb['Sheet'])
+    
+    # Group registrations by grade
+    grades_dict = {}
+    for reg in registrations:
+        grade = reg.get('grade', 'Noma\'lum')
+        if grade not in grades_dict:
+            grades_dict[grade] = []
+        grades_dict[grade].append(reg)
+    
+    # Sort grades in logical order
+    grade_order = ['1-sinf (UZ)', '1-sinf (RU)', '2-sinf (UZ)', '2-sinf (RU)', 
+                   '3-sinf', '4-sinf (UZ)', '4-sinf (RU)', '5-sinf', '6-sinf', 
+                   '7-sinf', '8-sinf', '9-sinf', '10-sinf']
+    
+    sorted_grades = []
+    for grade in grade_order:
+        if grade in grades_dict:
+            sorted_grades.append(grade)
+    
+    # Add any other grades not in the order
+    for grade in grades_dict:
+        if grade not in sorted_grades:
+            sorted_grades.append(grade)
     
     # Style for headers
     header_fill = PatternFill(start_color='4CAF50', end_color='4CAF50', fill_type='solid')
     header_font = Font(bold=True, color='FFFFFF', size=12)
     header_alignment = Alignment(horizontal='center', vertical='center')
     
-    # Write headers
-    for col, header in enumerate(headers, start=1):
-        cell = ws.cell(row=1, column=col)
-        cell.value = header
-        cell.fill = header_fill
-        cell.font = header_font
-        cell.alignment = header_alignment
-    
-    # Write data
-    for idx, reg in enumerate(registrations, start=2):
-        ws.cell(row=idx, column=1, value=idx-1)
-        ws.cell(row=idx, column=2, value=reg.get('fullname', ''))
-        ws.cell(row=idx, column=3, value=reg.get('grade', ''))
-        ws.cell(row=idx, column=4, value=reg.get('education_language', ''))
-        ws.cell(row=idx, column=5, value=reg.get('school', ''))
-        ws.cell(row=idx, column=6, value=reg.get('parent', ''))
-        ws.cell(row=idx, column=7, value=reg.get('phone', ''))
-        ws.cell(row=idx, column=8, value=reg.get('extra_phone', ''))
-        # Format datetime to string without timezone
-        ws.cell(row=idx, column=9, value=format_datetime(reg.get('created_at', '')))
-    
-    # Adjust column widths
-    column_widths = [5, 30, 15, 15, 25, 30, 20, 20, 25]
-    for col, width in enumerate(column_widths, start=1):
-        ws.column_dimensions[chr(64 + col)].width = width
+    # Create sheet for each grade
+    for grade in sorted_grades:
+        grade_regs = grades_dict[grade]
+        
+        # Check if grade has specialty subjects (8-10)
+        has_specialty = any(char in grade for char in ['8-sinf', '9-sinf', '10-sinf'])
+        
+        # Sort by specialty subjects if applicable
+        if has_specialty:
+            grade_regs.sort(key=lambda x: (
+                x.get('specialty_subject1', ''), 
+                x.get('specialty_subject2', '')
+            ))
+        
+        # Create sheet
+        sheet_name = grade.replace('sinf', 's')[:31]  # Excel sheet name limit
+        ws = wb.create_sheet(title=sheet_name)
+        
+        # Define headers based on grade
+        if has_specialty:
+            headers = ['#', 'F.I.SH', 'Sinf', "Ta'lim tili", 'Maktab', 
+                      '1-fan', '2-fan', 'Ota-ona F.I.SH', 'Telefon', 
+                      "Qo'shimcha telefon", 'Sana']
+        else:
+            headers = ['#', 'F.I.SH', 'Sinf', "Ta'lim tili", 'Maktab', 
+                      'Ota-ona F.I.SH', 'Telefon', "Qo'shimcha telefon", 'Sana']
+        
+        # Write headers
+        for col, header in enumerate(headers, start=1):
+            cell = ws.cell(row=1, column=col)
+            cell.value = header
+            cell.fill = header_fill
+            cell.font = header_font
+            cell.alignment = header_alignment
+        
+        # Write data
+        for idx, reg in enumerate(grade_regs, start=2):
+            ws.cell(row=idx, column=1, value=idx-1)
+            ws.cell(row=idx, column=2, value=reg.get('fullname', ''))
+            ws.cell(row=idx, column=3, value=reg.get('grade', ''))
+            ws.cell(row=idx, column=4, value=reg.get('education_language', ''))
+            ws.cell(row=idx, column=5, value=reg.get('school', ''))
+            
+            if has_specialty:
+                ws.cell(row=idx, column=6, value=reg.get('specialty_subject1', ''))
+                ws.cell(row=idx, column=7, value=reg.get('specialty_subject2', ''))
+                ws.cell(row=idx, column=8, value=reg.get('parent', ''))
+                ws.cell(row=idx, column=9, value=reg.get('phone', ''))
+                ws.cell(row=idx, column=10, value=reg.get('extra_phone', ''))
+                ws.cell(row=idx, column=11, value=format_datetime(reg.get('created_at', '')))
+            else:
+                ws.cell(row=idx, column=6, value=reg.get('parent', ''))
+                ws.cell(row=idx, column=7, value=reg.get('phone', ''))
+                ws.cell(row=idx, column=8, value=reg.get('extra_phone', ''))
+                ws.cell(row=idx, column=9, value=format_datetime(reg.get('created_at', '')))
+        
+        # Adjust column widths
+        if has_specialty:
+            column_widths = [5, 30, 12, 12, 25, 15, 15, 30, 18, 18, 20]
+        else:
+            column_widths = [5, 30, 12, 12, 25, 30, 18, 18, 20]
+        
+        for col, width in enumerate(column_widths, start=1):
+            ws.column_dimensions[chr(64 + col)].width = width
     
     # Save file
     filename = f"{filename_prefix}_{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}.xlsx"
