@@ -518,7 +518,33 @@ class OlimpiadaBot:
             # Student confirmed they are from another school - continue
             context.user_data['waiting_eljas_decision'] = False
             
-            # Ask for parent name
+            # TEKSHIRISH: Yana bir bor eljas so'zini check qilish
+            school = context.user_data['registration'].get('school', '')
+            school_lower = school.lower()
+            is_eljas = 'eljas' in school_lower or 'элжас' in school_lower or 'елжас' in school_lower
+            
+            if is_eljas:
+                # Hali ham eljas so'zi bor! Yana ogohlantirish
+                if language == 'uz':
+                    await query.edit_message_text(
+                        "⚠️ DIQQAT!\n\n"
+                        "Siz kiritgan maktab nomida 'eljas' so'zi mavjud:\n"
+                        f"📝 {school}\n\n"
+                        "Agar siz Eljas school o'quvchisi BO'LMASANGIZ, maktab nomini o'zgartiring.\n\n"
+                        "Maktabingizni qaytadan kiriting:"
+                    )
+                else:
+                    await query.edit_message_text(
+                        "⚠️ ВНИМАНИЕ!\n\n"
+                        "В названии школы, которое вы указали, есть слово 'eljas':\n"
+                        f"📝 {school}\n\n"
+                        "Если вы НЕ учитесь в Eljas school, измените название школы.\n\n"
+                        "Введите вашу школу заново:"
+                    )
+                # Maktab nomini qayta so'rash
+                return SCHOOL
+            
+            # Hammasi joyida - davom etish
             await query.edit_message_text(get_message(language, 'ask_parent'))
             
             return PARENT

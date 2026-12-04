@@ -45,13 +45,12 @@ Kanalga a'zo bo'lib, "✅ A'zo bo'ldim, tekshirish" tugmasini bosing.
         'eljas_warning': """
 ⚠️ DIQQAT!
 
-Eljas School o'quvchilari ushbu grant tanlovida qatnasha olmaydilar.
+Kechirasiz! Ushbu grant tanlovi Eljas school da o'qimaydigan o'quvchilar uchun.
 
-Boshqa maktabda o'qiyotgan o'quvchilar uchun tanlov davom etadi.
+Hozirda Eljas school da o'qiydigan o'quvchilar tanlovda qatnasha olmaydi.
 
-Agar siz Eljas School o'quvchisi bo'lsangiz, ro'yxatdan o'tishni to'xtating.
-
-🔽 Agar boshqa maktab o'quvchisi bo'lsangiz, "Davom etish" tugmasini bosing.
+🔽 Agar siz Eljas school o'quvchisi BO'LMASANGIZ, "Davom etish" tugmasini bosing.
+🔴 Agar Eljas school o'quvchisi bo'lsangiz, "To'xtatish" tugmasini bosing.
 """,
         'ask_parent': "👨‍👩‍👧 Ota-onangizning to'liq ism-familiyasini kiriting:",
         'ask_phone': "📱 Telefon raqamingizni kiriting yoki 'Raqamni ulashish' tugmasini bosing:",
@@ -129,13 +128,12 @@ Omad tilaymiz! 🍀
         'eljas_warning': """
 ⚠️ ВНИМАНИЕ!
 
-Ученики Eljas School не могут участвовать в этом грантовом конкурсе.
+Извините! Этот грантовый конкурс для учеников, которые НЕ учатся в Eljas school.
 
-Конкурс продолжается для учеников других школ.
+В настоящее время ученики Eljas school не могут участвовать в конкурсе.
 
-Если вы ученик Eljas School, прекратите регистрацию.
-
-🔽 Если вы учитесь в другой школе, нажмите кнопку "Продолжить".
+🔽 Если вы НЕ учитесь в Eljas school, нажмите "Продолжить".
+🔴 Если вы ученик Eljas school, нажмите "Остановить".
 """,
         'ask_parent': "👨‍👩‍👧 Введите полную Ф.И.О вашего родителя:",
         'ask_phone': "📱 Введите номер телефона или нажмите 'Поделиться номером':",
