@@ -503,8 +503,7 @@ class OlimpiadaBot:
             if language == 'uz':
                 await query.edit_message_text(
                     "❌ Ro'yxatdan o'tish to'xtatildi.\n\n"
-                    "Eljas School o'quvchilari uchun bu tanlov ochiq emas.\n\n"
-                    "Rahmat!"
+                    "E'tiboringiz uchun rahmat!"
                 )
             else:
                 await query.edit_message_text(
