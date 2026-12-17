@@ -149,11 +149,32 @@ class OlimpiadaBot:
                     "Biz siz bilan tez orada bog'lanamiz!"
                 )
             else:
-                # Ro'yxatdan o'tmagan - til tanlash
-                await update.message.reply_text(
-                    get_message('uz', 'welcome'),
-                    reply_markup=get_language_keyboard()
-                )
+                # Ro'yxatdan o'tmagan - rasm va til tanlash
+                try:
+                    # Rasm joylashuvini tekshirish
+                    image_path = os.path.join(os.path.dirname(__file__), 'images', 'welcome.jpg')
+                    
+                    # Agar rasm mavjud bo'lsa - rasmni yuborish
+                    if os.path.exists(image_path):
+                        with open(image_path, 'rb') as photo:
+                            await update.message.reply_photo(
+                                photo=photo,
+                                caption="🎓 Tilni tanlang / Выберите язык",
+                                reply_markup=get_language_keyboard()
+                            )
+                    else:
+                        # Agar rasm topilmasa - oddiy xabar
+                        await update.message.reply_text(
+                            get_message('uz', 'welcome'),
+                            reply_markup=get_language_keyboard()
+                        )
+                except Exception as e:
+                    logger.error(f"Error sending welcome image: {e}")
+                    # Xatolik bo'lsa - oddiy xabar
+                    await update.message.reply_text(
+                        get_message('uz', 'welcome'),
+                        reply_markup=get_language_keyboard()
+                    )
     
     async def language_selected(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle language selection"""
