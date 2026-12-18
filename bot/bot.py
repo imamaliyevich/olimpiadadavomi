@@ -199,7 +199,16 @@ class OlimpiadaBot:
             member = await context.bot.get_chat_member(CHANNEL_USERNAME, query.from_user.id)
             if member.status in ['member', 'administrator', 'creator']:
                 # A'zo bo'lgan - to'g'ridan-to'g'ri F.I.SH so'rash
-                await query.edit_message_text(get_message(language, 'subscription_confirmed'))
+                # Delete previous message (might be photo or text)
+                try:
+                    await query.message.delete()
+                except:
+                    pass
+                
+                await context.bot.send_message(
+                    chat_id=query.from_user.id,
+                    text=get_message(language, 'subscription_confirmed')
+                )
                 await context.bot.send_message(
                     chat_id=query.from_user.id,
                     text=get_message(language, 'ask_fullname')
@@ -208,19 +217,43 @@ class OlimpiadaBot:
             else:
                 # A'zo bo'lmagan - obuna so'rash
                 channel_url = f"https://t.me/{CHANNEL_USERNAME.replace('@', '')}"
-                await query.edit_message_text(
-                    get_message(language, 'subscription_required'),
-                    reply_markup=get_subscription_keyboard(channel_url, language)
-                )
+                # Try to edit if text message, otherwise delete and send new
+                try:
+                    await query.edit_message_text(
+                        get_message(language, 'subscription_required'),
+                        reply_markup=get_subscription_keyboard(channel_url, language)
+                    )
+                except:
+                    try:
+                        await query.message.delete()
+                    except:
+                        pass
+                    await context.bot.send_message(
+                        chat_id=query.from_user.id,
+                        text=get_message(language, 'subscription_required'),
+                        reply_markup=get_subscription_keyboard(channel_url, language)
+                    )
                 return SUBSCRIPTION
         except Exception as e:
             logger.error(f"Error checking subscription: {e}")
             # Xatolik bo'lsa, obuna so'rash
             channel_url = f"https://t.me/{CHANNEL_USERNAME.replace('@', '')}"
-            await query.edit_message_text(
-                get_message(language, 'subscription_required'),
-                reply_markup=get_subscription_keyboard(channel_url, language)
-            )
+            # Try to edit if text message, otherwise delete and send new
+            try:
+                await query.edit_message_text(
+                    get_message(language, 'subscription_required'),
+                    reply_markup=get_subscription_keyboard(channel_url, language)
+                )
+            except:
+                try:
+                    await query.message.delete()
+                except:
+                    pass
+                await context.bot.send_message(
+                    chat_id=query.from_user.id,
+                    text=get_message(language, 'subscription_required'),
+                    reply_markup=get_subscription_keyboard(channel_url, language)
+                )
             return SUBSCRIPTION
     
     async def check_subscription(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
