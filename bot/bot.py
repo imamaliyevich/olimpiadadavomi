@@ -164,12 +164,13 @@ class OlimpiadaBot:
                             )
                     else:
                         # Agar rasm topilmasa - oddiy xabar
+                        logger.info(f"Welcome image not found at {image_path}, using text message")
                         await update.message.reply_text(
                             get_message('uz', 'welcome'),
                             reply_markup=get_language_keyboard()
                         )
                 except Exception as e:
-                    logger.error(f"Error sending welcome image: {e}")
+                    logger.error(f"Error sending welcome message: {e}", exc_info=True)
                     # Xatolik bo'lsa - oddiy xabar
                     await update.message.reply_text(
                         get_message('uz', 'welcome'),
