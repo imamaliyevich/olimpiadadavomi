@@ -19,7 +19,7 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: WEBHOOK_URL
-        value: "https://olimpiada-juzd.onrender.com"
+        sync: false
       - key: SECRET_KEY
         generateValue: true
       - key: DEBUG

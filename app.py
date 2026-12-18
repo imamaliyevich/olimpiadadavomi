@@ -245,15 +245,20 @@ def delete_webhook():
         logger.error(f"Error deleting webhook: {e}")
         return jsonify({'error': str(e)}), 500
 
+# Initialize bot when gunicorn starts (not just in __main__)
+logger.info("🚀 Initializing Telegram bot on startup...")
+try:
+    get_telegram_app()
+    logger.info("✅ Bot initialized successfully")
+except Exception as e:
+    logger.error(f"❌ Failed to initialize bot: {e}")
+
+# Setup webhook automatically on startup
+logger.info("🔗 Setting up webhook...")
+setup_webhook_on_startup()
+
 if __name__ == '__main__':
     logger.info(f"Starting Flask web server on port {PORT}...")
-    
-    # Initialize bot on startup
-    logger.info("Pre-initializing bot...")
-    get_telegram_app()
-    
-    # Setup webhook automatically
-    setup_webhook_on_startup()
     
     app.run(
         host='0.0.0.0',
