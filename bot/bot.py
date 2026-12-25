@@ -996,35 +996,40 @@ class OlimpiadaBot:
         # Get all registered users
         users = db.get_all_users()
         
-        # Test mode: faqat 500171649 ga yuborish
-        test_user_id = 500171649
-        
+        # Show initial info
         await update.message.reply_text(
             f"📊 Jami ro'yxatdan o'tgan foydalanuvchilar: {len(users)}\n\n"
-            f"🧪 TEST REJIMI: Faqat {test_user_id} ga yuborilmoqda...\n\n"
+            f"📤 Xabar yuborilmoqda...\n\n"
             f"📝 Xabar:\n{message}"
         )
         
         success_count = 0
         failed_count = 0
+        blocked_count = 0
         
-        # Send to test user only
-        try:
-            await context.bot.send_message(chat_id=test_user_id, text=message)
-            success_count += 1
-            await update.message.reply_text(f"✅ Test foydalanuvchiga yuborildi!")
-        except Exception as e:
-            failed_count += 1
-            logger.error(f"Error sending message to {test_user_id}: {e}")
-            await update.message.reply_text(f"❌ Xatolik: {str(e)}")
+        # Send to all users
+        for user_id in users:
+            try:
+                await context.bot.send_message(chat_id=user_id, text=message)
+                success_count += 1
+            except Exception as e:
+                error_msg = str(e).lower()
+                if 'blocked' in error_msg or 'blocked by the user' in error_msg:
+                    blocked_count += 1
+                    logger.warning(f"User {user_id} has blocked the bot")
+                else:
+                    failed_count += 1
+                    logger.error(f"Error sending message to {user_id}: {e}")
         
-        # Show statistics
+        # Show final statistics
         await update.message.reply_text(
-            f"📊 Natijalar:\n\n"
+            f"✅ Xabar yuborish yakunlandi!\n\n"
+            f"📊 Natijalar:\n"
             f"✅ Muvaffaqiyatli: {success_count}\n"
+            f"🚫 Bot bloklangan: {blocked_count}\n"
             f"❌ Xatolik: {failed_count}\n"
-            f"📝 Jami foydalanuvchilar: {len(users)}\n\n"
-            f"💡 Hamma foydalanuvchilarga yuborish uchun kodni o'zgartirish kerak."
+            f"📝 Jami: {len(users)}\n\n"
+            f"💡 {success_count}/{len(users)} foydalanuvchiga yetkazildi!"
         )
         
         return ConversationHandler.END
