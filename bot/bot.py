@@ -996,16 +996,35 @@ class OlimpiadaBot:
         # Get all registered users
         users = db.get_all_users()
         
-        success_count = 0
-        for user_id in users:
-            try:
-                await context.bot.send_message(chat_id=user_id, text=message)
-                success_count += 1
-            except Exception as e:
-                logger.error(f"Error sending message to {user_id}: {e}")
+        # Test mode: faqat 500171649 ga yuborish
+        test_user_id = 500171649
         
         await update.message.reply_text(
-            get_message('uz', 'broadcast_confirm', count=success_count)
+            f"📊 Jami ro'yxatdan o'tgan foydalanuvchilar: {len(users)}\n\n"
+            f"🧪 TEST REJIMI: Faqat {test_user_id} ga yuborilmoqda...\n\n"
+            f"📝 Xabar:\n{message}"
+        )
+        
+        success_count = 0
+        failed_count = 0
+        
+        # Send to test user only
+        try:
+            await context.bot.send_message(chat_id=test_user_id, text=message)
+            success_count += 1
+            await update.message.reply_text(f"✅ Test foydalanuvchiga yuborildi!")
+        except Exception as e:
+            failed_count += 1
+            logger.error(f"Error sending message to {test_user_id}: {e}")
+            await update.message.reply_text(f"❌ Xatolik: {str(e)}")
+        
+        # Show statistics
+        await update.message.reply_text(
+            f"📊 Natijalar:\n\n"
+            f"✅ Muvaffaqiyatli: {success_count}\n"
+            f"❌ Xatolik: {failed_count}\n"
+            f"📝 Jami foydalanuvchilar: {len(users)}\n\n"
+            f"💡 Hamma foydalanuvchilarga yuborish uchun kodni o'zgartirish kerak."
         )
         
         return ConversationHandler.END
