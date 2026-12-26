@@ -42,7 +42,8 @@ ADMIN_IDS = [ADMIN_USER_ID, ADMIN_USER_ID_2]
 # Conversation states
 (LANGUAGE, SUBSCRIPTION, FULLNAME, GRADE, SPECIALTY_FIRST, SPECIALTY_SECOND, EDU_LANGUAGE, 
  SCHOOL, PARENT, PHONE, EXTRA_PHONE, CONFIRM, 
- BROADCAST_TITLE, BROADCAST_CONTENT) = range(14)
+ BROADCAST_TITLE, BROADCAST_CONTENT, 
+ POLL_QUESTION, POLL_OPTIONS) = range(16)
 
 class OlimpiadaBot:
     def __init__(self):
@@ -113,6 +114,8 @@ class OlimpiadaBot:
             states={
                 BROADCAST_TITLE: [MessageHandler(filters.TEXT & ~filters.COMMAND, self.receive_broadcast_title)],
                 BROADCAST_CONTENT: [MessageHandler(filters.TEXT & ~filters.COMMAND, self.receive_broadcast_content)],
+                POLL_QUESTION: [MessageHandler(filters.TEXT & ~filters.COMMAND, self.receive_poll_question)],
+                POLL_OPTIONS: [MessageHandler(filters.TEXT & ~filters.COMMAND, self.receive_poll_options)],
             },
             fallbacks=[CommandHandler("admin", self.admin_command)],
             allow_reentry=True
@@ -978,6 +981,15 @@ class OlimpiadaBot:
             await query.edit_message_text(get_message('uz', 'broadcast_title'))
             return BROADCAST_TITLE
         
+        elif action == 'admin_poll':
+            await query.edit_message_text(
+                "📊 So'rovnoma yuborish\n\n"
+                "Iltimos, so'rovnoma savolini kiriting:\n\n"
+                "Masalan:\n"
+                "Ertaga 27-dekabr Eljas school da 101 ta grant tanlovi soat 8:30 da! Tayyormisiz?"
+            )
+            return POLL_QUESTION
+        
         return ConversationHandler.END
     
     async def receive_broadcast_title(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1030,6 +1042,96 @@ class OlimpiadaBot:
             f"❌ Xatolik: {failed_count}\n"
             f"📝 Jami: {len(users)}\n\n"
             f"💡 {success_count}/{len(users)} foydalanuvchiga yetkazildi!"
+        )
+        
+        return ConversationHandler.END
+    
+    async def receive_poll_question(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Receive poll question"""
+        question = update.message.text
+        context.user_data['poll_question'] = question
+        
+        await update.message.reply_text(
+            f"📝 Savol qabul qilindi:\n\n"
+            f"{question}\n\n"
+            f"Endi javob variantlarini kiriting (har bir qatorda bitta variant):\n\n"
+            f"Masalan:\n"
+            f"Ha tayyorman, albatta boraman. Grantlardan biri meniki\n"
+            f"Ha sabrsizlik bilan kutmoqdaman, o'zim bilan rucha olib borishni ham eshitdim.\n"
+            f"Ro'yhatdan o'tdim, lekin borolmasam kerak\n\n"
+            f"💡 Kamida 2 ta variant kiriting!"
+        )
+        
+        return POLL_OPTIONS
+    
+    async def receive_poll_options(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Receive poll options and send poll to all users"""
+        options_text = update.message.text
+        question = context.user_data.get('poll_question', '')
+        
+        # Split options by newline
+        options = [opt.strip() for opt in options_text.split('\n') if opt.strip()]
+        
+        # Validation
+        if len(options) < 2:
+            await update.message.reply_text(
+                "❌ Kamida 2 ta variant kerak!\n\n"
+                "Iltimos, javob variantlarini qaytadan kiriting (har bir qatorda bitta):"
+            )
+            return POLL_OPTIONS
+        
+        if len(options) > 10:
+            await update.message.reply_text(
+                "❌ Maksimal 10 ta variant bo'lishi mumkin!\n\n"
+                "Iltimos, javob variantlarini qaytadan kiriting (har bir qatorda bitta):"
+            )
+            return POLL_OPTIONS
+        
+        # Get all registered users
+        users = db.get_all_users()
+        
+        # Show initial info
+        await update.message.reply_text(
+            f"📊 Jami ro'yxatdan o'tgan foydalanuvchilar: {len(users)}\n\n"
+            f"📤 So'rovnoma yuborilmoqda...\n\n"
+            f"❓ Savol: {question}\n\n"
+            f"📝 Variantlar:\n" + "\n".join([f"{i+1}. {opt}" for i, opt in enumerate(options)])
+        )
+        
+        success_count = 0
+        failed_count = 0
+        blocked_count = 0
+        
+        # Send poll to all users
+        for user_id in users:
+            try:
+                await context.bot.send_poll(
+                    chat_id=user_id,
+                    question=question,
+                    options=options,
+                    is_anonymous=False,  # Non-anonymous to track who voted
+                    allows_multiple_answers=False
+                )
+                success_count += 1
+            except Exception as e:
+                error_msg = str(e).lower()
+                if 'blocked' in error_msg or 'blocked by the user' in error_msg:
+                    blocked_count += 1
+                    logger.warning(f"User {user_id} has blocked the bot")
+                else:
+                    failed_count += 1
+                    logger.error(f"Error sending poll to {user_id}: {e}")
+        
+        # Show final statistics
+        await update.message.reply_text(
+            f"✅ So'rovnoma yuborish yakunlandi!\n\n"
+            f"📊 Natijalar:\n"
+            f"✅ Muvaffaqiyatli: {success_count}\n"
+            f"🚫 Bot bloklangan: {blocked_count}\n"
+            f"❌ Xatolik: {failed_count}\n"
+            f"📝 Jami: {len(users)}\n\n"
+            f"💡 {success_count}/{len(users)} foydalanuvchiga yetkazildi!\n\n"
+            f"ℹ️ Natijalarni Telegram'da so'rovnomani bosib ko'rishingiz mumkin."
         )
         
         return ConversationHandler.END

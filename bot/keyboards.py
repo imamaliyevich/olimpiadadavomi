@@ -163,7 +163,8 @@ def get_admin_keyboard():
             InlineKeyboardButton("10-sinf", callback_data='admin_grade_10')
         ],
         [
-            InlineKeyboardButton("📢 Xabar yuborish", callback_data='admin_broadcast')
+            InlineKeyboardButton("📢 Xabar yuborish", callback_data='admin_broadcast'),
+            InlineKeyboardButton("📊 So'rovnoma", callback_data='admin_poll')
         ]
     ]
     return InlineKeyboardMarkup(keyboard)
