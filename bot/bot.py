@@ -3,6 +3,7 @@ Main Telegram Bot Implementation
 """
 import os
 import logging
+import asyncio
 from datetime import datetime
 from telegram import Update
 from telegram.ext import (
@@ -1019,11 +1020,16 @@ class OlimpiadaBot:
         failed_count = 0
         blocked_count = 0
         
-        # Send to all users
-        for user_id in users:
+        # Send to all users with rate limiting
+        for i, user_id in enumerate(users):
             try:
                 await context.bot.send_message(chat_id=user_id, text=message)
                 success_count += 1
+                
+                # Rate limiting: 25 messages per second, then 1 second pause
+                if (i + 1) % 25 == 0:
+                    await asyncio.sleep(1)
+                    
             except Exception as e:
                 error_msg = str(e).lower()
                 if 'blocked' in error_msg or 'blocked by the user' in error_msg:
@@ -1102,8 +1108,8 @@ class OlimpiadaBot:
         failed_count = 0
         blocked_count = 0
         
-        # Send poll to all users
-        for user_id in users:
+        # Send poll to all users with rate limiting
+        for i, user_id in enumerate(users):
             try:
                 await context.bot.send_poll(
                     chat_id=user_id,
@@ -1113,6 +1119,11 @@ class OlimpiadaBot:
                     allows_multiple_answers=False
                 )
                 success_count += 1
+                
+                # Rate limiting: 25 messages per second, then 1 second pause
+                if (i + 1) % 25 == 0:
+                    await asyncio.sleep(1)
+                    
             except Exception as e:
                 error_msg = str(e).lower()
                 if 'blocked' in error_msg or 'blocked by the user' in error_msg:
