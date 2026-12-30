@@ -76,7 +76,7 @@ def load_results_from_excel(file_path):
 
 
 def format_result_message(result_data, maxsus_kod):
-    """Format result message for user"""
+    """Format result message for user with HTML formatting"""
     
     fio = result_data['fio']
     sinf = result_data['sinf']
@@ -95,94 +95,57 @@ def format_result_message(result_data, maxsus_kod):
     fan2_ball_formatted = f"{fan2_ball:.1f}"
     umumiy_ball_formatted = f"{umumiy_ball:.1f}"
     
-    # Grant foizi yo'q bo'lsa
-    if grant_foiz is None or grant_foiz == '' or str(grant_foiz).strip() == '':
-        message = f"""🎓 O'QUVCHI MA'LUMOTLARI
-
-👤 F.I.Sh.: {fio}
-🏫 Maktab: {maktab}
-📚 Sinf: {sinf}
-
-1️⃣ {subject1}
-• To'g'ri javoblar: {fan1_togri} ta
-• Ball: {fan1_ball_formatted}
-
-2️⃣ {subject2}
-• To'g'ri javoblar: {fan2_togri} ta
-• Ball: {fan2_ball_formatted}
-
-📊 NATIJALAR
-
-• Jami ball: {umumiy_ball_formatted}
-• Grant: 0%
-
-💰 TO'LOV MA'LUMOTLARI
-
-• Oylik kontrakt: 1 700 000 so'm
-• Grant chegirmasi: 0%
-• O'quvchi to'laydigan summa: 1 700 000 so'm/oy
-
-━━━━━━━━━━━━━━
-🔐 Maxsus kod: {maxsus_kod}
-📌 Eljas School"""
-        
-        return message
-    
     # Grant foizini parse qilish
-    try:
-        if isinstance(grant_foiz, str):
-            # Agar string bo'lsa va % belgisi bo'lsa
-            grant_percent = float(grant_foiz.replace('%', '').strip())
-        elif isinstance(grant_foiz, (int, float)):
-            # Agar raqam bo'lsa
-            if grant_foiz <= 1:
-                # 0.5 -> 50%, 0.3 -> 30% (Excel kasr formatida)
-                grant_percent = grant_foiz * 100
-            else:
-                # 50, 30 (to'g'ridan-to'g'ri foiz)
-                grant_percent = grant_foiz
-        else:
+    grant_percent = 0
+    if grant_foiz is not None and grant_foiz != '' and str(grant_foiz).strip() != '':
+        try:
+            if isinstance(grant_foiz, str):
+                grant_percent = float(grant_foiz.replace('%', '').strip())
+            elif isinstance(grant_foiz, (int, float)):
+                if grant_foiz <= 1:
+                    grant_percent = grant_foiz * 100
+                else:
+                    grant_percent = grant_foiz
+        except:
             grant_percent = 0
-    except:
-        grant_percent = 0
     
     # To'lov hisoblash
     grant_chegirma = MONTHLY_FEE * (grant_percent / 100)
     tolaydigan_summa = MONTHLY_FEE - grant_chegirma
     
-    # Format numbers
+    # Format numbers with spaces
     monthly_fee_formatted = f"{MONTHLY_FEE:,}".replace(',', ' ')
     grant_chegirma_formatted = f"{int(grant_chegirma):,}".replace(',', ' ')
     tolaydigan_formatted = f"{int(tolaydigan_summa):,}".replace(',', ' ')
     
-    message = f"""🎓 O'QUVCHI MA'LUMOTLARI
+    # Grant animation
+    grant_animation = ""
+    if grant_percent > 0:
+        grant_animation = "🎉🎊✨🎉🎊✨🎉🎊✨\n\n"
+    
+    message = f"""{grant_animation}<b>🎓 ELJAS 101 GRANT — TANLOVI NATIJASI</b>
 
-👤 F.I.Sh.: {fio}
-🏫 Maktab: {maktab}
-📚 Sinf: {sinf}
+<b>👤 O'quvchi:</b> {fio}
+<b>🏫 Maktab:</b> {maktab}
+<b>📚 Sinf:</b> {sinf}
 
-1️⃣ {subject1}
-• To'g'ri javoblar: {fan1_togri} ta
-• Ball: {fan1_ball_formatted}
+<b>📊 Fanlar bo'yicha natijalar:</b>
 
-2️⃣ {subject2}
-• To'g'ri javoblar: {fan2_togri} ta
-• Ball: {fan2_ball_formatted}
-
-📊 NATIJALAR
-
-• Jami ball: {umumiy_ball_formatted}
-• Grant: {int(grant_percent)}%
-
-💰 TO'LOV MA'LUMOTLARI
-
-• Oylik kontrakt: {monthly_fee_formatted} so'm
-• Grant chegirmasi: {int(grant_percent)}%
-• O'quvchi to'laydigan summa: {tolaydigan_formatted} so'm/oy
+• <b>{subject1}</b> — {fan1_togri} ta to'g'ri javob ({fan1_ball_formatted} ball)
+• <b>{subject2}</b> — {fan2_togri} ta to'g'ri javob ({fan2_ball_formatted} ball)
 
 ━━━━━━━━━━━━━━
-🔐 Maxsus kod: {maxsus_kod}
-📌 Eljas School"""
+<b>🏆 Umumiy ball:</b> <b>{umumiy_ball_formatted}</b> ball
+<b>🎁 Grant miqdori:</b> <b>{int(grant_percent)}%</b>
+
+<b>💰 Oylik to'lov:</b>
+
+• Kontrakt narxi: {monthly_fee_formatted} so'm
+• Grant chegirmasi: {grant_chegirma_formatted} so'm
+• <b>To'lanadigan summa: {tolaydigan_formatted} so'm/oy</b>
+
+━━━━━━━━━━━━━━
+📌 <b>Eljas School</b>"""
     
     return message
 

@@ -1322,14 +1322,13 @@ class OlimpiadaBot:
         
         # Add remaining checks info and option to check another code
         if remaining > 0:
-            message += f"\n\n⚠️ Sizda yana {remaining} ta tekshirish imkoniyati qoldi!"
-            message += f"\n\n💡 Boshqa kod tekshirish uchun maxsus kodni kiriting yoki /cancel buyrug'ini bosing."
+            message += f"\n\n━━━━━━━━━━━━━━\n<b>Qolgan tekshirish imkoniyatlari: {remaining} ta.</b>\nBoshqa natijani tekshirish uchun yangi maxsus kodni kiriting."
         else:
-            message += f"\n\n⚠️ Bu sizning oxirgi tekshirish imkoniyatingiz edi!"
-            await update.message.reply_text(message)
+            message += f"\n\n━━━━━━━━━━━━━━\n⚠️ <b>Bu sizning oxirgi tekshirish imkoniyatingiz edi!</b>"
+            await update.message.reply_text(message, parse_mode='HTML')
             return ConversationHandler.END
         
-        await update.message.reply_text(message)
+        await update.message.reply_text(message, parse_mode='HTML')
         
         # Stay in conversation to allow checking another code
         return CHECK_RESULT_CODE
