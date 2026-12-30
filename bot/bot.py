@@ -1231,7 +1231,7 @@ class OlimpiadaBot:
         # Check user's check count
         check_count = db.get_user_check_count(user_id)
         
-        if check_count >= 4:
+        if check_count >= 3:
             await update.message.reply_text(
                 "❌ LIMITGA YETDINGIZ!\n\n"
                 "🔒 <b>Ma'lumotlar xavfsizligi sababli, siz faqat o'zingizning natijangizni ko'rishingiz mumkin.</b>\n\n"
@@ -1242,7 +1242,7 @@ class OlimpiadaBot:
             )
             return ConversationHandler.END
         
-        remaining = 4 - check_count
+        remaining = 3 - check_count
         
         await update.message.reply_text(
             f"🏆 OLIMPIADA NATIJALARI\n\n"
@@ -1264,7 +1264,7 @@ class OlimpiadaBot:
         # Check user's check count
         check_count = db.get_user_check_count(user_id)
         
-        if check_count >= 4:
+        if check_count >= 3:
             await query.edit_message_text(
                 "❌ LIMITGA YETDINGIZ!\n\n"
                 "🔒 Ma'lumotlar xavfsizligi sababli, siz faqat o'zingizning natijangizni ko'rishingiz mumkin.\n\n"
@@ -1274,7 +1274,7 @@ class OlimpiadaBot:
             )
             return ConversationHandler.END
         
-        remaining = 4 - check_count
+        remaining = 3 - check_count
         
         await query.edit_message_text(
             f"🏆 OLIMPIADA NATIJALARI\n\n"
@@ -1296,7 +1296,7 @@ class OlimpiadaBot:
         # Check user's limit again (in case they tried multiple times)
         check_count = db.get_user_check_count(user_id)
         
-        if check_count >= 4:
+        if check_count >= 3:
             await update.message.reply_text(
                 "❌ LIMITGA YETDINGIZ!\n\n"
                 "🔒 <b>Ma'lumotlar xavfsizligi sababli, siz faqat o'zingizning natijangizni ko'rishingiz mumkin.</b>\n\n"
@@ -1309,7 +1309,7 @@ class OlimpiadaBot:
         
         # Increment check count FIRST (before checking if code exists)
         new_count = db.increment_check_count(user_id)
-        remaining = 4 - new_count
+        remaining = 3 - new_count
         
         # Check if results are loaded
         if not RESULTS_DATA:
