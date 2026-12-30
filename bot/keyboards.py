@@ -165,6 +165,10 @@ def get_admin_keyboard():
         [
             InlineKeyboardButton("📢 Xabar yuborish", callback_data='admin_broadcast'),
             InlineKeyboardButton("📊 So'rovnoma", callback_data='admin_poll')
+        ],
+        [
+            InlineKeyboardButton("🏆 Natijalarni yuklash", callback_data='admin_upload_results'),
+            InlineKeyboardButton("📈 Sinf statistikasi", callback_data='admin_grade_stats')
         ]
     ]
     return InlineKeyboardMarkup(keyboard)

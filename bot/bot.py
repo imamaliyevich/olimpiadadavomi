@@ -21,6 +21,7 @@ from .database import db
 from .keyboards import *
 from .messages import get_message, format_admin_notification, format_statistics
 from .utils import validate_phone, export_to_excel
+from .results_handler import load_results_from_excel, format_result_message, get_grade_statistics
 
 load_dotenv()
 
@@ -40,11 +41,16 @@ CHANNEL_USERNAME = os.getenv('CHANNEL_USERNAME', '@Eljas_school')
 # Admin IDs list
 ADMIN_IDS = [ADMIN_USER_ID, ADMIN_USER_ID_2]
 
+# Results storage
+RESULTS_DATA = {}  # Will be loaded from Excel
+RESULTS_FILE_PATH = None  # Path to Excel file
+
 # Conversation states
 (LANGUAGE, SUBSCRIPTION, FULLNAME, GRADE, SPECIALTY_FIRST, SPECIALTY_SECOND, EDU_LANGUAGE, 
  SCHOOL, PARENT, PHONE, EXTRA_PHONE, CONFIRM, 
  BROADCAST_TITLE, BROADCAST_CONTENT, 
- POLL_QUESTION, POLL_OPTIONS) = range(16)
+ POLL_QUESTION, POLL_OPTIONS,
+ CHECK_RESULT_CODE) = range(17)
 
 class OlimpiadaBot:
     def __init__(self):
@@ -72,6 +78,9 @@ class OlimpiadaBot:
         """Setup all bot handlers"""
         # Start command
         self.application.add_handler(CommandHandler("start", self.start_command))
+        
+        # Results command
+        self.application.add_handler(CommandHandler("natija", self.check_result_command))
         
         # Admin command
         self.application.add_handler(CommandHandler("admin", self.admin_command))
@@ -122,6 +131,17 @@ class OlimpiadaBot:
             allow_reentry=True
         )
         self.application.add_handler(admin_handler)
+        
+        # Results check handler
+        results_handler = ConversationHandler(
+            entry_points=[CommandHandler("natija", self.check_result_command)],
+            states={
+                CHECK_RESULT_CODE: [MessageHandler(filters.TEXT & ~filters.COMMAND, self.receive_result_code)],
+            },
+            fallbacks=[CommandHandler("start", self.start_command)],
+            allow_reentry=True
+        )
+        self.application.add_handler(results_handler)
     
     async def start_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /start command"""
@@ -991,6 +1011,14 @@ class OlimpiadaBot:
             )
             return POLL_QUESTION
         
+        elif action == 'admin_upload_results':
+            await self.admin_upload_results(update, context)
+            return ConversationHandler.END
+        
+        elif action == 'admin_grade_stats':
+            await self.admin_grade_statistics(update, context)
+            return ConversationHandler.END
+        
         return ConversationHandler.END
     
     async def receive_broadcast_title(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1143,6 +1171,100 @@ class OlimpiadaBot:
             f"📝 Jami: {len(users)}\n\n"
             f"💡 {success_count}/{len(users)} foydalanuvchiga yetkazildi!\n\n"
             f"ℹ️ Natijalarni Telegram'da so'rovnomani bosib ko'rishingiz mumkin."
+        )
+        
+        return ConversationHandler.END
+    
+    async def check_result_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle /natija command - check olimpiada results"""
+        await update.message.reply_text(
+            "🏆 OLIMPIADA NATIJALARI\n\n"
+            "Olimpiada natijalaringizni bilish uchun maxsus kodingizni kiriting.\n\n"
+            "Maxsus kod 4 raqamdan iborat (masalan: 1234)\n\n"
+            "👉 Maxsus kodingizni kiriting:"
+        )
+        
+        return CHECK_RESULT_CODE
+    
+    async def receive_result_code(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Receive and check result code"""
+        global RESULTS_DATA
+        
+        code = update.message.text.strip()
+        
+        # Check if results are loaded
+        if not RESULTS_DATA:
+            await update.message.reply_text(
+                "❌ Natijalar hali yuklanmagan!\n\n"
+                "Iltimos, admindan natijalarni yuklashini so'rang."
+            )
+            return ConversationHandler.END
+        
+        # Find result by code
+        if code not in RESULTS_DATA:
+            await update.message.reply_text(
+                f"❌ Maxsus kod '{code}' topilmadi!\n\n"
+                f"Iltimos, maxsus kodingizni tekshirib, qaytadan kiriting.\n\n"
+                f"Yoki /natija buyrug'ini bosing."
+            )
+            return ConversationHandler.END
+        
+        # Get result
+        result_data = RESULTS_DATA[code]
+        message = format_result_message(result_data, code)
+        
+        await update.message.reply_text(message)
+        
+        return ConversationHandler.END
+    
+    async def admin_upload_results(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Admin: Upload Excel file with results"""
+        query = update.callback_query
+        await query.answer()
+        
+        await query.edit_message_text(
+            "📤 Excel faylni yuklash\n\n"
+            "Iltimos, natijalar bilan Excel faylni yuboring.\n\n"
+            "Fayl formati: .xlsx\n"
+            "Columns: №, F.I.O, Sinf, Mat(to'g'ri), Mat(ball), Ing(to'g'ri), Ing(ball), Umumiy ball, Grant %, Maktab, Maxsus kod"
+        )
+        
+        return ConversationHandler.END
+    
+    async def admin_grade_statistics(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Admin: Show grade statistics"""
+        query = update.callback_query
+        await query.answer()
+        
+        global RESULTS_DATA
+        
+        if not RESULTS_DATA:
+            await query.answer("❌ Natijalar yuklanmagan!", show_alert=True)
+            return ConversationHandler.END
+        
+        # Get available grades
+        grades = set()
+        for data in RESULTS_DATA.values():
+            if data['sinf']:
+                grades.add(data['sinf'])
+        
+        if not grades:
+            await query.answer("❌ Ma'lumot topilmadi!", show_alert=True)
+            return ConversationHandler.END
+        
+        # Create keyboard with grades
+        from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+        
+        keyboard = []
+        for grade in sorted(grades):
+            keyboard.append([InlineKeyboardButton(grade, callback_data=f'stats_{grade}')])
+        
+        keyboard.append([InlineKeyboardButton("🔙 Orqaga", callback_data='admin_menu')])
+        
+        await query.edit_message_text(
+            "📈 Sinf statistikasi\n\n"
+            "Qaysi sinf statistikasini ko'rmoqchisiz?",
+            reply_markup=InlineKeyboardMarkup(keyboard)
         )
         
         return ConversationHandler.END
