@@ -90,6 +90,11 @@ def format_result_message(result_data, maxsus_kod):
     umumiy_ball = result_data['umumiy_ball']
     grant_foiz = result_data['grant_foiz']
     
+    # Format ball numbers to 1 decimal place
+    fan1_ball_formatted = f"{fan1_ball:.1f}"
+    fan2_ball_formatted = f"{fan2_ball:.1f}"
+    umumiy_ball_formatted = f"{umumiy_ball:.1f}"
+    
     # Grant foizi yo'q bo'lsa
     if grant_foiz is None or grant_foiz == '' or str(grant_foiz).strip() == '':
         message = f"""🎓 O'QUVCHI MA'LUMOTLARI
@@ -100,15 +105,15 @@ def format_result_message(result_data, maxsus_kod):
 
 1️⃣ {subject1}
 • To'g'ri javoblar: {fan1_togri} ta
-• Ball: {fan1_ball}
+• Ball: {fan1_ball_formatted}
 
 2️⃣ {subject2}
 • To'g'ri javoblar: {fan2_togri} ta
-• Ball: {fan2_ball}
+• Ball: {fan2_ball_formatted}
 
 📊 NATIJALAR
 
-• Jami ball: {umumiy_ball}
+• Jami ball: {umumiy_ball_formatted}
 • Grant: 0%
 
 💰 TO'LOV MA'LUMOTLARI
@@ -158,15 +163,15 @@ def format_result_message(result_data, maxsus_kod):
 
 1️⃣ {subject1}
 • To'g'ri javoblar: {fan1_togri} ta
-• Ball: {fan1_ball}
+• Ball: {fan1_ball_formatted}
 
 2️⃣ {subject2}
 • To'g'ri javoblar: {fan2_togri} ta
-• Ball: {fan2_ball}
+• Ball: {fan2_ball_formatted}
 
 📊 NATIJALAR
 
-• Jami ball: {umumiy_ball}
+• Jami ball: {umumiy_ball_formatted}
 • Grant: {int(grant_percent)}%
 
 💰 TO'LOV MA'LUMOTLARI
