@@ -13,13 +13,14 @@ MONTHLY_FEE = 1700000  # Oylik kontrakt summasi
 def load_results_from_excel(file_path):
     """Load results from Excel file"""
     try:
-        wb = load_workbook(file_path)
+        # Load workbook with data_only=True to get calculated values
+        wb = load_workbook(file_path, data_only=True)
         ws = wb.active
         
         results = {}
         
-        # Excel'dan ma'lumotlarni o'qish (10-qatordan boshlanadi)
-        for row in ws.iter_rows(min_row=10, values_only=True):
+        # Excel'dan ma'lumotlarni o'qish (9-qatordan boshlanadi)
+        for row in ws.iter_rows(min_row=9, values_only=True):
             if not row[0]:  # Bo'sh qator
                 continue
             
@@ -37,22 +38,25 @@ def load_results_from_excel(file_path):
                 maktab = row[9]
                 maxsus_kod = row[10]
                 
+                # Skip if no code or if it's a formula result
+                if not maxsus_kod or str(maxsus_kod).startswith('='):
+                    continue
+                
                 # Maxsus kod bo'yicha saqlash
-                if maxsus_kod:
-                    maxsus_kod_str = str(maxsus_kod).strip()
-                    
-                    results[maxsus_kod_str] = {
-                        'fio': fio or '',
-                        'sinf': sinf or '',
-                        'mat_togri': mat_togri or 0,
-                        'mat_ball': mat_ball or 0,
-                        'ing_togri': ing_togri or 0,
-                        'ing_ball': ing_ball or 0,
-                        'umumiy_ball': umumiy_ball or 0,
-                        'grant_foiz': grant_foiz if grant_foiz else None,
-                        'maktab': maktab or 'Kiritilmagan'
-                    }
-                    
+                maxsus_kod_str = str(maxsus_kod).strip()
+                
+                results[maxsus_kod_str] = {
+                    'fio': fio or '',
+                    'sinf': sinf or '',
+                    'mat_togri': int(mat_togri) if mat_togri else 0,
+                    'mat_ball': float(mat_ball) if mat_ball and not str(mat_ball).startswith('=') else 0,
+                    'ing_togri': int(ing_togri) if ing_togri else 0,
+                    'ing_ball': float(ing_ball) if ing_ball and not str(ing_ball).startswith('=') else 0,
+                    'umumiy_ball': float(umumiy_ball) if umumiy_ball and not str(umumiy_ball).startswith('=') else 0,
+                    'grant_foiz': grant_foiz if grant_foiz else None,
+                    'maktab': maktab or 'Kiritilmagan'
+                }
+                
             except Exception as e:
                 logger.error(f"Error parsing row: {e}")
                 continue
@@ -121,9 +125,18 @@ Ammo siz 100% to'lovni amalga oshirib, Eljas School'da o'qishingiz mumkin!
     # Grant foizini parse qilish
     try:
         if isinstance(grant_foiz, str):
+            # Agar string bo'lsa va % belgisi bo'lsa
             grant_percent = float(grant_foiz.replace('%', '').strip())
+        elif isinstance(grant_foiz, (int, float)):
+            # Agar raqam bo'lsa
+            if grant_foiz <= 1:
+                # 0.5 -> 50%, 0.3 -> 30% (Excel kasr formatida)
+                grant_percent = grant_foiz * 100
+            else:
+                # 50, 30 (to'g'ridan-to'g'ri foiz)
+                grant_percent = grant_foiz
         else:
-            grant_percent = float(grant_foiz)
+            grant_percent = 0
     except:
         grant_percent = 0
     
