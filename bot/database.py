@@ -160,6 +160,33 @@ class Database:
         result = self._execute_query(query)
         return [row['telegram_id'] for row in result] if result else []
     
+    def get_user_check_count(self, telegram_id: int):
+        """Get the number of times user has checked results"""
+        query = "SELECT result_check_count FROM users WHERE telegram_id = %s"
+        result = self._execute_query(query, (telegram_id,))
+        
+        if result and len(result) > 0:
+            return result[0]['result_check_count'] or 0
+        return 0
+    
+    def increment_check_count(self, telegram_id: int):
+        """Increment user's result check count"""
+        # Clear cache
+        if telegram_id in self._user_cache:
+            del self._user_cache[telegram_id]
+        
+        query = """
+            UPDATE users 
+            SET result_check_count = COALESCE(result_check_count, 0) + 1 
+            WHERE telegram_id = %s
+            RETURNING result_check_count
+        """
+        result = self._execute_query(query, (telegram_id,))
+        
+        if result and len(result) > 0:
+            return result[0]['result_check_count']
+        return None
+    
     def __del__(self):
         """Close connection on cleanup"""
         if self._conn and not self._conn.closed:
