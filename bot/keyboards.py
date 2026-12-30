@@ -172,6 +172,9 @@ def get_admin_keyboard():
         [
             InlineKeyboardButton("🏆 Natijalarni yuklash", callback_data='admin_upload_results'),
             InlineKeyboardButton("📈 Sinf statistikasi", callback_data='admin_grade_stats')
+        ],
+        [
+            InlineKeyboardButton("📋 Grant Statistikasi", callback_data='admin_grant_stats')
         ]
     ]
     return InlineKeyboardMarkup(keyboard)

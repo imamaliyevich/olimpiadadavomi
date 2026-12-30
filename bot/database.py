@@ -187,6 +187,115 @@ class Database:
             return result[0]['result_check_count']
         return None
     
+    def save_grant_feedback(self, feedback_data: dict):
+        """Save grant feedback from user"""
+        query = """
+            INSERT INTO grant_feedback 
+            (telegram_id, maxsus_kod, sinf, grant_percent, will_use_grant, reason, custom_reason, created_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, NOW())
+            RETURNING *
+        """
+        params = (
+            feedback_data.get('telegram_id'),
+            feedback_data.get('maxsus_kod'),
+            feedback_data.get('sinf'),
+            feedback_data.get('grant_percent'),
+            feedback_data.get('will_use_grant'),
+            feedback_data.get('reason'),
+            feedback_data.get('custom_reason')
+        )
+        result = self._execute_query(query, params)
+        return result
+    
+    def get_grant_feedback_stats(self):
+        """Get grant feedback statistics"""
+        query = """
+            SELECT 
+                sinf,
+                COUNT(*) as total,
+                SUM(CASE WHEN will_use_grant = TRUE THEN 1 ELSE 0 END) as will_use,
+                SUM(CASE WHEN will_use_grant = FALSE THEN 1 ELSE 0 END) as wont_use
+            FROM grant_feedback
+            GROUP BY sinf
+            ORDER BY sinf
+        """
+        result = self._execute_query(query)
+        return [dict(row) for row in result] if result else []
+    
+    def get_grant_feedback_reasons(self):
+        """Get reasons why users won't use grant"""
+        query = """
+            SELECT 
+                reason,
+                COUNT(*) as count,
+                sinf
+            FROM grant_feedback
+            WHERE will_use_grant = FALSE AND reason IS NOT NULL
+            GROUP BY reason, sinf
+            ORDER BY sinf, count DESC
+        """
+        result = self._execute_query(query)
+        return [dict(row) for row in result] if result else []
+    
+    def get_custom_feedback(self):
+        """Get custom feedback comments"""
+        query = """
+            SELECT 
+                telegram_id,
+                maxsus_kod,
+                sinf,
+                grant_percent,
+                custom_reason,
+                created_at
+            FROM grant_feedback
+            WHERE custom_reason IS NOT NULL AND custom_reason != ''
+            ORDER BY created_at DESC
+        """
+        result = self._execute_query(query)
+        return [dict(row) for row in result] if result else []
+    
+    def get_grant_feedback_by_grade(self, grade=None):
+        """Get all grant feedback for a specific grade or all grades"""
+        if grade:
+            query = """
+                SELECT 
+                    gf.telegram_id,
+                    gf.maxsus_kod,
+                    gf.sinf,
+                    gf.grant_percent,
+                    gf.will_use_grant,
+                    gf.reason,
+                    gf.custom_reason,
+                    gf.created_at,
+                    r.fullname,
+                    r.phone
+                FROM grant_feedback gf
+                LEFT JOIN registrations r ON gf.telegram_id = r.telegram_id
+                WHERE gf.sinf = %s
+                ORDER BY gf.created_at DESC
+            """
+            result = self._execute_query(query, (grade,))
+        else:
+            query = """
+                SELECT 
+                    gf.telegram_id,
+                    gf.maxsus_kod,
+                    gf.sinf,
+                    gf.grant_percent,
+                    gf.will_use_grant,
+                    gf.reason,
+                    gf.custom_reason,
+                    gf.created_at,
+                    r.fullname,
+                    r.phone
+                FROM grant_feedback gf
+                LEFT JOIN registrations r ON gf.telegram_id = r.telegram_id
+                ORDER BY gf.sinf, gf.created_at DESC
+            """
+            result = self._execute_query(query)
+        
+        return [dict(row) for row in result] if result else []
+    
     def __del__(self):
         """Close connection on cleanup"""
         if self._conn and not self._conn.closed:

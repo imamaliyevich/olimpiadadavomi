@@ -71,7 +71,7 @@ def load_results_on_startup():
  SCHOOL, PARENT, PHONE, EXTRA_PHONE, CONFIRM, 
  BROADCAST_TITLE, BROADCAST_CONTENT, 
  POLL_QUESTION, POLL_OPTIONS,
- CHECK_RESULT_CODE) = range(17)
+ CHECK_RESULT_CODE, GRANT_FEEDBACK, GRANT_REASON, GRANT_CUSTOM_REASON) = range(20)
 
 class OlimpiadaBot:
     def __init__(self):
@@ -162,9 +162,19 @@ class OlimpiadaBot:
                 CallbackQueryHandler(self.check_result_button, pattern='^check_results$')
             ],
             states={
-                CHECK_RESULT_CODE: [MessageHandler(filters.TEXT & ~filters.COMMAND, self.receive_result_code)],
+                CHECK_RESULT_CODE: [
+                    MessageHandler(filters.TEXT & ~filters.COMMAND, self.receive_result_code),
+                    CallbackQueryHandler(self.grant_feedback_yes, pattern='^grant_yes$'),
+                    CallbackQueryHandler(self.grant_feedback_no, pattern='^grant_no$'),
+                ],
+                GRANT_REASON: [
+                    CallbackQueryHandler(self.grant_reason_selected, pattern='^reason_'),
+                ],
+                GRANT_CUSTOM_REASON: [
+                    MessageHandler(filters.TEXT & ~filters.COMMAND, self.grant_custom_reason),
+                ],
             },
-            fallbacks=[CommandHandler("start", self.start_command)],
+            fallbacks=[CommandHandler("start", self.start_command), CommandHandler("cancel", self.start_command)],
             allow_reentry=True
         )
         self.application.add_handler(results_handler)
@@ -1050,6 +1060,14 @@ class OlimpiadaBot:
             await self.admin_grade_statistics(update, context)
             return ConversationHandler.END
         
+        elif action == 'admin_grant_stats':
+            await self.admin_grant_statistics(update, context)
+            return ConversationHandler.END
+        
+        elif action.startswith('grant_export_'):
+            await self.admin_export_grant_feedback(update, context)
+            return ConversationHandler.END
+        
         return ConversationHandler.END
     
     async def receive_broadcast_title(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1213,17 +1231,18 @@ class OlimpiadaBot:
         # Check user's check count
         check_count = db.get_user_check_count(user_id)
         
-        if check_count >= 10:
+        if check_count >= 4:
             await update.message.reply_text(
                 "❌ LIMITGA YETDINGIZ!\n\n"
-                f"Siz allaqachon {check_count} marta tekshirdingiz.\n"
-                "Har bir foydalanuvchi faqat 10 marta tekshirish huquqiga ega.\n\n"
+                "🔒 <b>Ma'lumotlar xavfsizligi sababli, siz faqat o'zingizning natijangizni ko'rishingiz mumkin.</b>\n\n"
+                f"Siz allaqachon {check_count} marta tekshirdingiz.\n\n"
                 "📞 Qo'shimcha ma'lumot uchun:\n"
-                "Eljas School bilan bog'laning."
+                "Eljas School bilan bog'laning.",
+                parse_mode='HTML'
             )
             return ConversationHandler.END
         
-        remaining = 10 - check_count
+        remaining = 4 - check_count
         
         await update.message.reply_text(
             f"🏆 OLIMPIADA NATIJALARI\n\n"
@@ -1245,17 +1264,17 @@ class OlimpiadaBot:
         # Check user's check count
         check_count = db.get_user_check_count(user_id)
         
-        if check_count >= 10:
+        if check_count >= 4:
             await query.edit_message_text(
                 "❌ LIMITGA YETDINGIZ!\n\n"
-                f"Siz allaqachon {check_count} marta tekshirdingiz.\n"
-                "Har bir foydalanuvchi faqat 10 marta tekshirish huquqiga ega.\n\n"
+                "🔒 Ma'lumotlar xavfsizligi sababli, siz faqat o'zingizning natijangizni ko'rishingiz mumkin.\n\n"
+                f"Siz allaqachon {check_count} marta tekshirdingiz.\n\n"
                 "📞 Qo'shimcha ma'lumot uchun:\n"
                 "Eljas School bilan bog'laning."
             )
             return ConversationHandler.END
         
-        remaining = 10 - check_count
+        remaining = 4 - check_count
         
         await query.edit_message_text(
             f"🏆 OLIMPIADA NATIJALARI\n\n"
@@ -1277,17 +1296,20 @@ class OlimpiadaBot:
         # Check user's limit again (in case they tried multiple times)
         check_count = db.get_user_check_count(user_id)
         
-        if check_count >= 10:
+        if check_count >= 4:
             await update.message.reply_text(
                 "❌ LIMITGA YETDINGIZ!\n\n"
-                f"Siz allaqachon {check_count} marta tekshirdingiz.\n"
-                "Har bir foydalanuvchi faqat 10 marta tekshirish huquqiga ega."
+                "🔒 <b>Ma'lumotlar xavfsizligi sababli, siz faqat o'zingizning natijangizni ko'rishingiz mumkin.</b>\n\n"
+                f"Siz allaqachon {check_count} marta tekshirdingiz.\n\n"
+                "📞 Qo'shimcha ma'lumot uchun:\n"
+                "Eljas School bilan bog'laning.",
+                parse_mode='HTML'
             )
             return ConversationHandler.END
         
         # Increment check count FIRST (before checking if code exists)
         new_count = db.increment_check_count(user_id)
-        remaining = 10 - new_count
+        remaining = 4 - new_count
         
         # Check if results are loaded
         if not RESULTS_DATA:
@@ -1302,17 +1324,13 @@ class OlimpiadaBot:
         if code not in RESULTS_DATA:
             if remaining > 0:
                 await update.message.reply_text(
-                    f"❌ NATIJALAR HALI YUKLANMAGAN!\n\n"
-                    f"Maxsus kod '{code}' topilmadi.\n\n"
-                    f"⚠️ Sizda yana {remaining} ta tekshirish imkoniyati qoldi!\n\n"
-                    f"💡 Boshqa kod kiriting yoki /cancel buyrug'ini bosing."
+                    f"❌ Maxsus kod '{code}' topilmadi.\n\n"
+                    f"Iltimos, to'g'ri kodni kiriting."
                 )
-                return CHECK_RESULT_CODE  # Davom etsin
+                return CHECK_RESULT_CODE
             else:
                 await update.message.reply_text(
-                    f"❌ NATIJALAR HALI YUKLANMAGAN!\n\n"
-                    f"Maxsus kod '{code}' topilmadi.\n\n"
-                    f"⚠️ Bu sizning oxirgi tekshirish imkoniyatingiz edi!"
+                    f"❌ Maxsus kod '{code}' topilmadi."
                 )
                 return ConversationHandler.END
         
@@ -1320,18 +1338,62 @@ class OlimpiadaBot:
         result_data = RESULTS_DATA[code]
         message = format_result_message(result_data, code)
         
-        # Add remaining checks info and option to check another code
-        if remaining > 0:
-            message += f"\n\n━━━━━━━━━━━━━━\n<b>Qolgan tekshirish imkoniyatlari: {remaining} ta.</b>\nBoshqa natijani tekshirish uchun yangi maxsus kodni kiriting."
-        else:
-            message += f"\n\n━━━━━━━━━━━━━━\n⚠️ <b>Bu sizning oxirgi tekshirish imkoniyatingiz edi!</b>"
-            await update.message.reply_text(message, parse_mode='HTML')
-            return ConversationHandler.END
+        # Save result data to context for feedback
+        context.user_data['last_result'] = {
+            'kod': code,
+            'sinf': result_data['sinf'],
+            'grant_percent': result_data.get('grant_foiz', 0)
+        }
         
+        # Send result message
         await update.message.reply_text(message, parse_mode='HTML')
         
-        # Stay in conversation to allow checking another code
-        return CHECK_RESULT_CODE
+        # Check if user has grant
+        grant_foiz = result_data.get('grant_foiz', 0)
+        
+        # Parse grant percentage
+        grant_percent = 0
+        if grant_foiz is not None and grant_foiz != '' and str(grant_foiz).strip() != '':
+            try:
+                if isinstance(grant_foiz, str):
+                    grant_percent = float(grant_foiz.replace('%', '').strip())
+                elif isinstance(grant_foiz, (int, float)):
+                    if grant_foiz <= 1:
+                        grant_percent = grant_foiz * 100
+                    else:
+                        grant_percent = grant_foiz
+            except:
+                grant_percent = 0
+        
+        # If grant > 0, ask feedback question
+        if grant_percent > 0:
+            from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+            keyboard = [
+                [InlineKeyboardButton("✅ Ha", callback_data='grant_yes'),
+                 InlineKeyboardButton("❌ Yo'q", callback_data='grant_no')]
+            ]
+            reply_markup = InlineKeyboardMarkup(keyboard)
+            
+            await update.message.reply_text(
+                "━━━━━━━━━━━━━━\n<b>❓ Imtiyozdan foydalanasizmi?</b>",
+                parse_mode='HTML',
+                reply_markup=reply_markup
+            )
+        else:
+            # Grant = 0%, show encouraging message
+            await update.message.reply_text(
+                "━━━━━━━━━━━━━━\n"
+                "😔 <b>Afsuski, siz grantni qo'lga kiritolmadingiz.</b>\n\n"
+                "Lekin sizning o'qish imkoniyatingiz bor! 💪\n\n"
+                "📞 Biz bilan bog'laning: <b>732002010</b>",
+                parse_mode='HTML'
+            )
+        
+        # Return appropriate state
+        if remaining > 0:
+            return CHECK_RESULT_CODE
+        else:
+            return ConversationHandler.END
     
     async def admin_upload_results(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Admin: Upload Excel file with results"""
@@ -1384,6 +1446,229 @@ class OlimpiadaBot:
         )
         
         return ConversationHandler.END
+    
+    async def grant_feedback_yes(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle 'Yes' response to grant question"""
+        query = update.callback_query
+        await query.answer()
+        
+        # Get saved result data
+        last_result = context.user_data.get('last_result', {})
+        
+        # Save feedback to database
+        feedback_data = {
+            'telegram_id': query.from_user.id,
+            'maxsus_kod': last_result.get('kod'),
+            'sinf': last_result.get('sinf'),
+            'grant_percent': int(last_result.get('grant_percent', 0) * 100) if last_result.get('grant_percent', 0) <= 1 else int(last_result.get('grant_percent', 0)),
+            'will_use_grant': True,
+            'reason': None,
+            'custom_reason': None
+        }
+        
+        db.save_grant_feedback(feedback_data)
+        
+        await query.edit_message_text(
+            "<b>✅ Rahmat!</b>\n\n"
+            "Biz siz bilan tez orada bog'lanamiz.\n\n"
+            "📞 Eljas School",
+            parse_mode='HTML'
+        )
+        
+        return CHECK_RESULT_CODE
+    
+    async def grant_feedback_no(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle 'No' response - ask for reason"""
+        query = update.callback_query
+        await query.answer()
+        
+        # Create keyboard with reasons
+        from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+        
+        keyboard = [
+            [InlineKeyboardButton("1️⃣ Imtiyoz foizi kam", callback_data='reason_low_grant')],
+            [InlineKeyboardButton("2️⃣ 50% bo'lganda o'qimoqchi edim", callback_data='reason_50_percent')],
+            [InlineKeyboardButton("3️⃣ Boshqa sabab", callback_data='reason_other')]
+        ]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+        
+        await query.edit_message_text(
+            "<b>❓ Nima uchun imtiyozdan foydalanmaysiz?</b>",
+            parse_mode='HTML',
+            reply_markup=reply_markup
+        )
+        
+        return GRANT_REASON
+    
+    async def grant_reason_selected(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle reason selection"""
+        query = update.callback_query
+        await query.answer()
+        
+        reason_map = {
+            'reason_low_grant': 'Imtiyoz foizi kam',
+            'reason_50_percent': '50% bo\'lganda o\'qimoqchi edim',
+            'reason_other': 'Boshqa sabab'
+        }
+        
+        reason = reason_map.get(query.data, 'Unknown')
+        
+        # Save to context
+        context.user_data['feedback_reason'] = reason
+        
+        # If "other", ask for custom reason
+        if query.data == 'reason_other':
+            await query.edit_message_text(
+                "<b>✍️ Iltimos, sabab yozib qoldiring:</b>",
+                parse_mode='HTML'
+            )
+            return GRANT_CUSTOM_REASON
+        
+        # Save feedback to database
+        last_result = context.user_data.get('last_result', {})
+        feedback_data = {
+            'telegram_id': query.from_user.id,
+            'maxsus_kod': last_result.get('kod'),
+            'sinf': last_result.get('sinf'),
+            'grant_percent': int(last_result.get('grant_percent', 0) * 100) if last_result.get('grant_percent', 0) <= 1 else int(last_result.get('grant_percent', 0)),
+            'will_use_grant': False,
+            'reason': reason,
+            'custom_reason': None
+        }
+        
+        db.save_grant_feedback(feedback_data)
+        
+        await query.edit_message_text(
+            "<b>✅ Rahmat fikr-mulohazangiz uchun!</b>\n\n"
+            "📞 Eljas School",
+            parse_mode='HTML'
+        )
+        
+        return CHECK_RESULT_CODE
+    
+    async def grant_custom_reason(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle custom reason text"""
+        custom_reason = update.message.text
+        
+        # Save feedback to database
+        last_result = context.user_data.get('last_result', {})
+        feedback_reason = context.user_data.get('feedback_reason', 'Boshqa sabab')
+        
+        feedback_data = {
+            'telegram_id': update.effective_user.id,
+            'maxsus_kod': last_result.get('kod'),
+            'sinf': last_result.get('sinf'),
+            'grant_percent': int(last_result.get('grant_percent', 0) * 100) if last_result.get('grant_percent', 0) <= 1 else int(last_result.get('grant_percent', 0)),
+            'will_use_grant': False,
+            'reason': feedback_reason,
+            'custom_reason': custom_reason
+        }
+        
+        db.save_grant_feedback(feedback_data)
+        
+        await update.message.reply_text(
+            "<b>✅ Rahmat fikr-mulohazangiz uchun!</b>\n\n"
+            "📞 Eljas School",
+            parse_mode='HTML'
+        )
+        
+        return CHECK_RESULT_CODE
+    
+    async def admin_grant_statistics(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Admin: Show grant feedback statistics with grade selection"""
+        query = update.callback_query
+        await query.answer()
+        
+        # Get available grades from feedback
+        all_feedback = db.get_grant_feedback_by_grade()
+        
+        if not all_feedback:
+            await query.edit_message_text(
+                "❌ Hali hech qanday fikr-mulohaza yo'q!",
+                reply_markup=get_admin_keyboard()
+            )
+            return
+        
+        # Get unique grades
+        grades = sorted(set(f['sinf'] for f in all_feedback if f['sinf']))
+        
+        # Create keyboard with grades
+        from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+        
+        keyboard = []
+        # Add "Barchasi" button
+        keyboard.append([InlineKeyboardButton("📊 Barchasi", callback_data='grant_export_all')])
+        
+        # Add grade buttons
+        for grade in grades:
+            feedback_count = len([f for f in all_feedback if f['sinf'] == grade])
+            keyboard.append([InlineKeyboardButton(
+                f"{grade} ({feedback_count} ta)", 
+                callback_data=f'grant_export_{grade}'
+            )])
+        
+        keyboard.append([InlineKeyboardButton("🔙 Orqaga", callback_data='admin_menu')])
+        
+        await query.edit_message_text(
+            "<b>📋 GRANT STATISTIKASI</b>\n\n"
+            "Qaysi sinf bo'yicha ma'lumot olmoqchisiz?\n\n"
+            "Excel faylni yuklash uchun sinfni tanlang:",
+            parse_mode='HTML',
+            reply_markup=InlineKeyboardMarkup(keyboard)
+        )
+    
+    async def admin_export_grant_feedback(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Admin: Export grant feedback to Excel"""
+        query = update.callback_query
+        await query.answer()
+        
+        from bot.grant_export import export_grant_feedback_to_excel
+        import os
+        
+        # Parse grade from callback
+        action = query.data
+        
+        if action == 'grant_export_all':
+            grade_name = "Barcha"
+            feedback_data = db.get_grant_feedback_by_grade()
+        else:
+            grade_name = action.replace('grant_export_', '')
+            feedback_data = db.get_grant_feedback_by_grade(grade_name)
+        
+        if not feedback_data or len(feedback_data) == 0:
+            await query.answer(f"❌ {grade_name} uchun ma'lumot yo'q!", show_alert=True)
+            return
+        
+        try:
+            # Export to Excel
+            file_path = export_grant_feedback_to_excel(feedback_data, grade_name)
+            
+            if not file_path:
+                await query.answer("❌ Excel yaratishda xatolik!", show_alert=True)
+                return
+            
+            # Send to all admins
+            for admin_id in ADMIN_IDS:
+                if admin_id > 0:
+                    try:
+                        with open(file_path, 'rb') as file:
+                            await context.bot.send_document(
+                                chat_id=admin_id,
+                                document=file,
+                                filename=os.path.basename(file_path),
+                                caption=f"📋 Grant Feedback - {grade_name}\n📊 Jami: {len(feedback_data)} ta"
+                            )
+                    except Exception as e:
+                        logger.error(f"Error sending to admin {admin_id}: {e}")
+            
+            # Remove file
+            os.remove(file_path)
+            
+            await query.answer("✅ Excel file yuborildi!", show_alert=False)
+            
+        except Exception as e:
+            logger.error(f"Error exporting grant feedback: {e}")
+            await query.answer(f"❌ Xatolik: {str(e)}", show_alert=True)
     
     def run(self):
         """Run the bot with optimized polling"""
