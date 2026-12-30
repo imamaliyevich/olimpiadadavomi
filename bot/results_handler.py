@@ -17,22 +17,26 @@ def load_results_from_excel(file_path):
         wb = load_workbook(file_path, data_only=True)
         ws = wb.active
         
+        # Get subject names from row 2
+        subject1_name = ws.cell(row=2, column=4).value or "Fan 1"  # Column D (index 3+1)
+        subject2_name = ws.cell(row=2, column=6).value or "Fan 2"  # Column F (index 5+1)
+        
         results = {}
         
-        # Excel'dan ma'lumotlarni o'qish (9-qatordan boshlanadi)
-        for row in ws.iter_rows(min_row=9, values_only=True):
+        # Excel'dan ma'lumotlarni o'qish (4-qatordan boshlanadi - header 3-qatorda)
+        for row in ws.iter_rows(min_row=4, values_only=True):
             if not row[0]:  # Bo'sh qator
                 continue
             
-            # Row tuzilishi: №, F.I.O, Sinf, Mat(to'g'ri), Mat(ball), Ing(to'g'ri), Ing(ball), Umumiy ball, Grant %, Maktab, Maxsus kod
+            # Row tuzilishi: №, F.I.O, Sinf, Fan1(to'g'ri), Fan1(ball), Fan2(to'g'ri), Fan2(ball), Umumiy ball, Grant %, Maktab, Maxsus kod
             try:
                 num = row[0]
                 fio = row[1]
                 sinf = row[2]
-                mat_togri = row[3]
-                mat_ball = row[4]
-                ing_togri = row[5]
-                ing_ball = row[6]
+                fan1_togri = row[3]
+                fan1_ball = row[4]
+                fan2_togri = row[5]
+                fan2_ball = row[6]
                 umumiy_ball = row[7]
                 grant_foiz = row[8]
                 maktab = row[9]
@@ -48,10 +52,12 @@ def load_results_from_excel(file_path):
                 results[maxsus_kod_str] = {
                     'fio': fio or '',
                     'sinf': sinf or '',
-                    'mat_togri': int(mat_togri) if mat_togri else 0,
-                    'mat_ball': float(mat_ball) if mat_ball and not str(mat_ball).startswith('=') else 0,
-                    'ing_togri': int(ing_togri) if ing_togri else 0,
-                    'ing_ball': float(ing_ball) if ing_ball and not str(ing_ball).startswith('=') else 0,
+                    'subject1_name': subject1_name,
+                    'subject2_name': subject2_name,
+                    'fan1_togri': int(fan1_togri) if fan1_togri else 0,
+                    'fan1_ball': float(fan1_ball) if fan1_ball and not str(fan1_ball).startswith('=') else 0,
+                    'fan2_togri': int(fan2_togri) if fan2_togri else 0,
+                    'fan2_ball': float(fan2_ball) if fan2_ball and not str(fan2_ball).startswith('=') else 0,
                     'umumiy_ball': float(umumiy_ball) if umumiy_ball and not str(umumiy_ball).startswith('=') else 0,
                     'grant_foiz': grant_foiz if grant_foiz else None,
                     'maktab': maktab or 'Kiritilmagan'
@@ -75,45 +81,41 @@ def format_result_message(result_data, maxsus_kod):
     fio = result_data['fio']
     sinf = result_data['sinf']
     maktab = result_data['maktab']
-    mat_togri = result_data['mat_togri']
-    mat_ball = result_data['mat_ball']
-    ing_togri = result_data['ing_togri']
-    ing_ball = result_data['ing_ball']
+    subject1 = result_data.get('subject1_name', 'Fan 1')
+    subject2 = result_data.get('subject2_name', 'Fan 2')
+    fan1_togri = result_data['fan1_togri']
+    fan1_ball = result_data['fan1_ball']
+    fan2_togri = result_data['fan2_togri']
+    fan2_ball = result_data['fan2_ball']
     umumiy_ball = result_data['umumiy_ball']
     grant_foiz = result_data['grant_foiz']
     
     # Grant foizi yo'q bo'lsa
     if grant_foiz is None or grant_foiz == '' or str(grant_foiz).strip() == '':
-        message = f"""❌ OLIMPIADA NATIJALARI
-
-🎓 O'QUVCHI MA'LUMOTLARI
+        message = f"""🎓 O'QUVCHI MA'LUMOTLARI
 
 👤 F.I.Sh.: {fio}
 🏫 Maktab: {maktab}
 📚 Sinf: {sinf}
 
+1️⃣ {subject1}
+• To'g'ri javoblar: {fan1_togri} ta
+• Ball: {fan1_ball}
+
+2️⃣ {subject2}
+• To'g'ri javoblar: {fan2_togri} ta
+• Ball: {fan2_ball}
+
 📊 NATIJALAR
 
-1️⃣ Matematika:
-• To'g'ri javoblar: {mat_togri} ta
-• Ball: {mat_ball}
-
-2️⃣ Ingliz tili:
-• To'g'ri javoblar: {ing_togri} ta
-• Ball: {ing_ball}
-
 • Jami ball: {umumiy_ball}
+• Grant: 0%
 
-━━━━━━━━━━━━━━
+💰 TO'LOV MA'LUMOTLARI
 
-😔 Afsuski, sizning ko'rsatkichlaringiz grant yutish uchun yetarli emas.
-
-Ammo siz 100% to'lovni amalga oshirib, Eljas School'da o'qishingiz mumkin!
-
-💰 TO'LOV MA'LUMOTLARI:
-• Oylik kontrakt: 1,700,000 so'm
-
-📞 Bizga murojaat qiling va biz sizni kutamiz!
+• Oylik kontrakt: 1 700 000 so'm
+• Grant chegirmasi: 0%
+• O'quvchi to'laydigan summa: 1 700 000 so'm/oy
 
 ━━━━━━━━━━━━━━
 🔐 Maxsus kod: {maxsus_kod}
@@ -121,7 +123,6 @@ Ammo siz 100% to'lovni amalga oshirib, Eljas School'da o'qishingiz mumkin!
         
         return message
     
-    # Grant foizi bor bo'lsa
     # Grant foizini parse qilish
     try:
         if isinstance(grant_foiz, str):
@@ -149,38 +150,34 @@ Ammo siz 100% to'lovni amalga oshirib, Eljas School'da o'qishingiz mumkin!
     grant_chegirma_formatted = f"{int(grant_chegirma):,}".replace(',', ' ')
     tolaydigan_formatted = f"{int(tolaydigan_summa):,}".replace(',', ' ')
     
-    message = f"""✅ OLIMPIADA NATIJALARI
-
-🎓 O'QUVCHI MA'LUMOTLARI
+    message = f"""🎓 O'QUVCHI MA'LUMOTLARI
 
 👤 F.I.Sh.: {fio}
 🏫 Maktab: {maktab}
 📚 Sinf: {sinf}
 
+1️⃣ {subject1}
+• To'g'ri javoblar: {fan1_togri} ta
+• Ball: {fan1_ball}
+
+2️⃣ {subject2}
+• To'g'ri javoblar: {fan2_togri} ta
+• Ball: {fan2_ball}
+
 📊 NATIJALAR
 
-1️⃣ Matematika:
-• To'g'ri javoblar: {mat_togri} ta
-• Ball: {mat_ball}
-
-2️⃣ Ingliz tili:
-• To'g'ri javoblar: {ing_togri} ta
-• Ball: {ing_ball}
-
 • Jami ball: {umumiy_ball}
-🏆 Grant: {int(grant_percent)}%
+• Grant: {int(grant_percent)}%
 
 💰 TO'LOV MA'LUMOTLARI
 
 • Oylik kontrakt: {monthly_fee_formatted} so'm
-• Grant chegirmasi: -{grant_chegirma_formatted} so'm ({int(grant_percent)}%)
+• Grant chegirmasi: {int(grant_percent)}%
 • O'quvchi to'laydigan summa: {tolaydigan_formatted} so'm/oy
 
 ━━━━━━━━━━━━━━
 🔐 Maxsus kod: {maxsus_kod}
-📌 Eljas School
-
-🎉 TABRIKLAYMIZ! Siz grantga sazovor bo'ldingiz!"""
+📌 Eljas School"""
     
     return message
 

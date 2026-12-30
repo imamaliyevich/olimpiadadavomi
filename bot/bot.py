@@ -45,6 +45,27 @@ ADMIN_IDS = [ADMIN_USER_ID, ADMIN_USER_ID_2]
 RESULTS_DATA = {}  # Will be loaded from Excel
 RESULTS_FILE_PATH = None  # Path to Excel file
 
+def load_results_on_startup():
+    """Load results from Excel file on bot startup"""
+    global RESULTS_DATA, RESULTS_FILE_PATH
+    
+    import os
+    from bot.results_handler import load_results_from_excel
+    
+    # Find Excel file with "SINF" in name
+    excel_files = [f for f in os.listdir('.') if f.endswith('.xlsx') and 'SINF' in f.upper() and not f.startswith('~')]
+    
+    if excel_files:
+        excel_file = excel_files[0]  # Take first one
+        logger.info(f"Loading results from: {excel_file}")
+        
+        RESULTS_DATA = load_results_from_excel(excel_file)
+        RESULTS_FILE_PATH = os.path.abspath(excel_file)
+        
+        logger.info(f"✅ Loaded {len(RESULTS_DATA)} results")
+    else:
+        logger.warning("⚠️ No Excel file found with 'SINF' in name")
+
 # Conversation states
 (LANGUAGE, SUBSCRIPTION, FULLNAME, GRADE, SPECIALTY_FIRST, SPECIALTY_SECOND, EDU_LANGUAGE, 
  SCHOOL, PARENT, PHONE, EXTRA_PHONE, CONFIRM, 
@@ -56,6 +77,8 @@ class OlimpiadaBot:
     def __init__(self):
         self.application = None
         self.setup_application()
+        # Load results on startup
+        load_results_on_startup()
     
     def setup_application(self):
         """Setup telegram application with optimizations"""
@@ -1190,17 +1213,17 @@ class OlimpiadaBot:
         # Check user's check count
         check_count = db.get_user_check_count(user_id)
         
-        if check_count >= 5:
+        if check_count >= 10:
             await update.message.reply_text(
                 "❌ LIMITGA YETDINGIZ!\n\n"
                 f"Siz allaqachon {check_count} marta tekshirdingiz.\n"
-                "Har bir foydalanuvchi faqat 5 marta tekshirish huquqiga ega.\n\n"
+                "Har bir foydalanuvchi faqat 10 marta tekshirish huquqiga ega.\n\n"
                 "📞 Qo'shimcha ma'lumot uchun:\n"
                 "Eljas School bilan bog'laning."
             )
             return ConversationHandler.END
         
-        remaining = 5 - check_count
+        remaining = 10 - check_count
         
         await update.message.reply_text(
             f"🏆 OLIMPIADA NATIJALARI\n\n"
@@ -1222,17 +1245,17 @@ class OlimpiadaBot:
         # Check user's check count
         check_count = db.get_user_check_count(user_id)
         
-        if check_count >= 5:
+        if check_count >= 10:
             await query.edit_message_text(
                 "❌ LIMITGA YETDINGIZ!\n\n"
                 f"Siz allaqachon {check_count} marta tekshirdingiz.\n"
-                "Har bir foydalanuvchi faqat 5 marta tekshirish huquqiga ega.\n\n"
+                "Har bir foydalanuvchi faqat 10 marta tekshirish huquqiga ega.\n\n"
                 "📞 Qo'shimcha ma'lumot uchun:\n"
                 "Eljas School bilan bog'laning."
             )
             return ConversationHandler.END
         
-        remaining = 5 - check_count
+        remaining = 10 - check_count
         
         await query.edit_message_text(
             f"🏆 OLIMPIADA NATIJALARI\n\n"
@@ -1254,17 +1277,17 @@ class OlimpiadaBot:
         # Check user's limit again (in case they tried multiple times)
         check_count = db.get_user_check_count(user_id)
         
-        if check_count >= 5:
+        if check_count >= 10:
             await update.message.reply_text(
                 "❌ LIMITGA YETDINGIZ!\n\n"
                 f"Siz allaqachon {check_count} marta tekshirdingiz.\n"
-                "Har bir foydalanuvchi faqat 5 marta tekshirish huquqiga ega."
+                "Har bir foydalanuvchi faqat 10 marta tekshirish huquqiga ega."
             )
             return ConversationHandler.END
         
         # Increment check count FIRST (before checking if code exists)
         new_count = db.increment_check_count(user_id)
-        remaining = 5 - new_count
+        remaining = 10 - new_count
         
         # Check if results are loaded
         if not RESULTS_DATA:
@@ -1277,29 +1300,39 @@ class OlimpiadaBot:
         
         # Find result by code
         if code not in RESULTS_DATA:
-            await update.message.reply_text(
-                f"❌ Maxsus kod '{code}' topilmadi!\n\n"
-                f"Hozircha faqat 1-sinf natijalari yuklangan.\n\n"
-                f"Agar siz boshqa sinfdan bo'lsangiz, natijalar tez orada e'lon qilinadi.\n\n"
-                f"Agar 1-sinf bo'lsangiz, maxsus kodingizni tekshirib, qaytadan urinib ko'ring.\n\n"
-                f"⚠️ Sizda yana {remaining} ta tekshirish imkoniyati qoldi!\n\n"
-                f"💡 /natija buyrug'ini bosing va qaytadan urinib ko'ring."
-            )
-            return ConversationHandler.END
+            if remaining > 0:
+                await update.message.reply_text(
+                    f"❌ NATIJALAR HALI YUKLANMAGAN!\n\n"
+                    f"Maxsus kod '{code}' topilmadi.\n\n"
+                    f"⚠️ Sizda yana {remaining} ta tekshirish imkoniyati qoldi!\n\n"
+                    f"💡 Boshqa kod kiriting yoki /cancel buyrug'ini bosing."
+                )
+                return CHECK_RESULT_CODE  # Davom etsin
+            else:
+                await update.message.reply_text(
+                    f"❌ NATIJALAR HALI YUKLANMAGAN!\n\n"
+                    f"Maxsus kod '{code}' topilmadi.\n\n"
+                    f"⚠️ Bu sizning oxirgi tekshirish imkoniyatingiz edi!"
+                )
+                return ConversationHandler.END
         
         # Get result
         result_data = RESULTS_DATA[code]
         message = format_result_message(result_data, code)
         
-        # Add remaining checks info
+        # Add remaining checks info and option to check another code
         if remaining > 0:
             message += f"\n\n⚠️ Sizda yana {remaining} ta tekshirish imkoniyati qoldi!"
+            message += f"\n\n💡 Boshqa kod tekshirish uchun maxsus kodni kiriting yoki /cancel buyrug'ini bosing."
         else:
             message += f"\n\n⚠️ Bu sizning oxirgi tekshirish imkoniyatingiz edi!"
+            await update.message.reply_text(message)
+            return ConversationHandler.END
         
         await update.message.reply_text(message)
         
-        return ConversationHandler.END
+        # Stay in conversation to allow checking another code
+        return CHECK_RESULT_CODE
     
     async def admin_upload_results(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Admin: Upload Excel file with results"""
