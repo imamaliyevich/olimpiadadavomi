@@ -134,7 +134,10 @@ class OlimpiadaBot:
         
         # Results check handler
         results_handler = ConversationHandler(
-            entry_points=[CommandHandler("natija", self.check_result_command)],
+            entry_points=[
+                CommandHandler("natija", self.check_result_command),
+                CallbackQueryHandler(self.check_result_button, pattern='^check_results$')
+            ],
             states={
                 CHECK_RESULT_CODE: [MessageHandler(filters.TEXT & ~filters.COMMAND, self.receive_result_code)],
             },
@@ -163,14 +166,19 @@ class OlimpiadaBot:
             # Oddiy foydalanuvchi - ro'yxatdan o'tganligini tekshirish
             registration = db.get_registration(user.id)
             if registration:
-                # Allaqachon ro'yxatdan o'tgan
+                # Allaqachon ro'yxatdan o'tgan - Natijani bilish tugmasi bilan
+                from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+                
+                keyboard = [[InlineKeyboardButton("🏆 Natijani bilish", callback_data='check_results')]]
+                
                 await update.message.reply_text(
                     "✅ Siz allaqachon ro'yxatdan o'tgansiz!\n\n"
                     "📋 Sizning ma'lumotlaringiz:\n\n"
                     f"👤 F.I.SH: {registration.get('fullname', '—')}\n"
                     f"📚 Sinf: {registration.get('grade', '—')}\n"
                     f"🏫 Maktab: {registration.get('school', '—')}\n\n"
-                    "Biz siz bilan tez orada bog'lanamiz!"
+                    "🏆 Olimpiada natijalaringizni bilish uchun tugmani bosing!",
+                    reply_markup=InlineKeyboardMarkup(keyboard)
                 )
             else:
                 # Ro'yxatdan o'tmagan - rasm va til tanlash
@@ -1177,11 +1185,61 @@ class OlimpiadaBot:
     
     async def check_result_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /natija command - check olimpiada results"""
+        user_id = update.effective_user.id
+        
+        # Check user's check count
+        check_count = db.get_user_check_count(user_id)
+        
+        if check_count >= 5:
+            await update.message.reply_text(
+                "❌ LIMITGA YETDINGIZ!\n\n"
+                f"Siz allaqachon {check_count} marta tekshirdingiz.\n"
+                "Har bir foydalanuvchi faqat 5 marta tekshirish huquqiga ega.\n\n"
+                "📞 Qo'shimcha ma'lumot uchun:\n"
+                "Eljas School bilan bog'laning."
+            )
+            return ConversationHandler.END
+        
+        remaining = 5 - check_count
+        
         await update.message.reply_text(
-            "🏆 OLIMPIADA NATIJALARI\n\n"
-            "Olimpiada natijalaringizni bilish uchun maxsus kodingizni kiriting.\n\n"
-            "Maxsus kod 4 raqamdan iborat (masalan: 1234)\n\n"
-            "👉 Maxsus kodingizni kiriting:"
+            f"🏆 OLIMPIADA NATIJALARI\n\n"
+            f"Olimpiada natijalaringizni bilish uchun maxsus kodingizni kiriting.\n\n"
+            f"Maxsus kod 4 raqamdan iborat (masalan: 1234)\n\n"
+            f"⚠️ Sizda {remaining} ta tekshirish imkoniyati qoldi!\n\n"
+            f"👉 Maxsus kodingizni kiriting:"
+        )
+        
+        return CHECK_RESULT_CODE
+    
+    async def check_result_button(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle 'Check Results' button press"""
+        query = update.callback_query
+        await query.answer()
+        
+        user_id = query.from_user.id
+        
+        # Check user's check count
+        check_count = db.get_user_check_count(user_id)
+        
+        if check_count >= 5:
+            await query.edit_message_text(
+                "❌ LIMITGA YETDINGIZ!\n\n"
+                f"Siz allaqachon {check_count} marta tekshirdingiz.\n"
+                "Har bir foydalanuvchi faqat 5 marta tekshirish huquqiga ega.\n\n"
+                "📞 Qo'shimcha ma'lumot uchun:\n"
+                "Eljas School bilan bog'laning."
+            )
+            return ConversationHandler.END
+        
+        remaining = 5 - check_count
+        
+        await query.edit_message_text(
+            f"🏆 OLIMPIADA NATIJALARI\n\n"
+            f"Olimpiada natijalaringizni bilish uchun maxsus kodingizni kiriting.\n\n"
+            f"Maxsus kod 4 raqamdan iborat (masalan: 1234)\n\n"
+            f"⚠️ Sizda {remaining} ta tekshirish imkoniyati qoldi!\n\n"
+            f"👉 Maxsus kodingizni kiriting:"
         )
         
         return CHECK_RESULT_CODE
@@ -1190,13 +1248,30 @@ class OlimpiadaBot:
         """Receive and check result code"""
         global RESULTS_DATA
         
+        user_id = update.effective_user.id
         code = update.message.text.strip()
+        
+        # Check user's limit again (in case they tried multiple times)
+        check_count = db.get_user_check_count(user_id)
+        
+        if check_count >= 5:
+            await update.message.reply_text(
+                "❌ LIMITGA YETDINGIZ!\n\n"
+                f"Siz allaqachon {check_count} marta tekshirdingiz.\n"
+                "Har bir foydalanuvchi faqat 5 marta tekshirish huquqiga ega."
+            )
+            return ConversationHandler.END
+        
+        # Increment check count FIRST (before checking if code exists)
+        new_count = db.increment_check_count(user_id)
+        remaining = 5 - new_count
         
         # Check if results are loaded
         if not RESULTS_DATA:
             await update.message.reply_text(
                 "❌ Natijalar hali yuklanmagan!\n\n"
-                "Iltimos, admindan natijalarni yuklashini so'rang."
+                "Iltimos, keyinroq qayta urinib ko'ring.\n\n"
+                f"⚠️ Sizda yana {remaining} ta tekshirish imkoniyati qoldi!"
             )
             return ConversationHandler.END
         
@@ -1204,14 +1279,23 @@ class OlimpiadaBot:
         if code not in RESULTS_DATA:
             await update.message.reply_text(
                 f"❌ Maxsus kod '{code}' topilmadi!\n\n"
-                f"Iltimos, maxsus kodingizni tekshirib, qaytadan kiriting.\n\n"
-                f"Yoki /natija buyrug'ini bosing."
+                f"Hozircha faqat 1-sinf natijalari yuklangan.\n\n"
+                f"Agar siz boshqa sinfdan bo'lsangiz, natijalar tez orada e'lon qilinadi.\n\n"
+                f"Agar 1-sinf bo'lsangiz, maxsus kodingizni tekshirib, qaytadan urinib ko'ring.\n\n"
+                f"⚠️ Sizda yana {remaining} ta tekshirish imkoniyati qoldi!\n\n"
+                f"💡 /natija buyrug'ini bosing va qaytadan urinib ko'ring."
             )
             return ConversationHandler.END
         
         # Get result
         result_data = RESULTS_DATA[code]
         message = format_result_message(result_data, code)
+        
+        # Add remaining checks info
+        if remaining > 0:
+            message += f"\n\n⚠️ Sizda yana {remaining} ta tekshirish imkoniyati qoldi!"
+        else:
+            message += f"\n\n⚠️ Bu sizning oxirgi tekshirish imkoniyatingiz edi!"
         
         await update.message.reply_text(message)
         

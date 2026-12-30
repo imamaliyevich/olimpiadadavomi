@@ -11,7 +11,7 @@ from psycopg2.extras import RealDictCursor
 load_dotenv()
 
 DATABASE_URL = os.getenv('DATABASE_URL')
-PHONE_TO_DELETE = "+998770923444"
+PHONE_TO_DELETE = "+998500171649"
 
 def delete_user_by_phone(phone):
     """Delete user and registration by phone number"""

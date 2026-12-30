@@ -9,6 +9,9 @@ def get_language_keyboard():
         [
             InlineKeyboardButton("🇺🇿 O'zbek", callback_data='lang_uz'),
             InlineKeyboardButton("🇷🇺 Русский", callback_data='lang_ru')
+        ],
+        [
+            InlineKeyboardButton("🏆 Natijani bilish", callback_data='check_results')
         ]
     ]
     return InlineKeyboardMarkup(keyboard)

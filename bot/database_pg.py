@@ -162,6 +162,27 @@ class Database:
         """Close connection on cleanup"""
         if self._conn and not self._conn.closed:
             self._conn.close()
+    
+    def get_user_check_count(self, telegram_id):
+        """Get result check count for user"""
+        query = "SELECT result_check_count FROM users WHERE telegram_id = %s"
+        result = self._execute_query(query, (telegram_id,))
+        if result:
+            return result[0].get('result_check_count', 0)
+        return 0
+    
+    def increment_check_count(self, telegram_id):
+        """Increment result check count for user"""
+        query = """
+            UPDATE users 
+            SET result_check_count = result_check_count + 1 
+            WHERE telegram_id = %s
+            RETURNING result_check_count
+        """
+        result = self._execute_query(query, (telegram_id,))
+        if result:
+            return result[0].get('result_check_count', 0)
+        return 0
 
 # Global database instance
 db = Database()
