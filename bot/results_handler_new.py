@@ -181,7 +181,13 @@ def format_result_message(result_data, maxsus_kod):
     if grant_percent > 0:
         discount_amount = MONTHLY_FEE * (grant_percent / 100)
         monthly_payment = MONTHLY_FEE - discount_amount
-        grant_message = f"🎉 <b>TABRIKLAYMIZ!</b> 🎉\n\n✨ Siz {int(grant_percent)}% imtiyozga ega bo'ldingiz! ✨\n\n💰 Oylik to'lov: <b>{int(monthly_payment):,}</b> so'm"
+        
+        grant_message = (
+            f"🎉 <b>TABRIKLAYMIZ!</b> 🎉\n\n"
+            f"✨ Siz {int(grant_percent)}% imtiyozga ega bo'ldingiz! ✨\n\n"
+            f"💰 Oylik to'lov: <b>{int(monthly_payment):,}</b> so'm\n\n"
+            f"💵 <b>Farzandingiz har oyda {int(discount_amount):,} so'm pulini tejayapti bu yutgan granti bilan!</b>"
+        )
     else:
         monthly_payment = MONTHLY_FEE
         grant_message = f"💰 Oylik to'lov: <b>{int(monthly_payment):,}</b> so'm"
