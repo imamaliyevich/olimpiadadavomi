@@ -77,6 +77,7 @@ def load_results_from_excel(file_path):
 
 def format_result_message(result_data, maxsus_kod):
     """Format result message for user with HTML formatting"""
+    from .messages import get_message
     
     fio = result_data['fio']
     sinf = result_data['sinf']
@@ -146,6 +147,11 @@ def format_result_message(result_data, maxsus_kod):
 
 ━━━━━━━━━━━━━━
 📌 <b>Eljas School</b>"""
+    
+    # Agar grant 0% bo'lsa, qo'shimcha xabar qo'shamiz
+    if grant_percent == 0:
+        no_grant_msg = get_message('uz', 'no_grant')
+        message += f"\n\n{no_grant_msg}"
     
     return message
 

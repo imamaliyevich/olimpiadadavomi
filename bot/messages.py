@@ -85,6 +85,15 @@ Omad tilaymiz! 🍀
         'broadcast_content': "📝 Endi xabar mazmunini kiriting:",
         'broadcast_confirm': "✅ Xabar {count} ta foydalanuvchiga yuborildi!",
         'invalid_phone': "❌ Noto'g'ri telefon raqami. Iltimos, to'g'ri formatda kiriting (masalan: +998901234567)",
+        'no_grant': """
+📚 Afsuski, siz bu safar grant sovrindorlari qatoridan joy olmadingiz.
+
+🏫 Shunga qaramay, sizda Eljas School'da ta'lim olish imkoniyati mavjud.
+
+💰 Standart oylik to'lov: 1 700 000 so'm.
+
+🌟 Farzandingizning yorqin kelajagi sari biz bilan birga qadam tashlang!
+""",
     },
     'ru': {
         'welcome': """
@@ -168,6 +177,15 @@ Omad tilaymiz! 🍀
         'broadcast_content': "📝 Теперь введите содержание сообщения:",
         'broadcast_confirm': "✅ Сообщение отправлено {count} пользователям!",
         'invalid_phone': "❌ Неверный номер телефона. Пожалуйста, введите в правильном формате (например: +998901234567)",
+        'no_grant': """
+📚 К сожалению, вы не вошли в список грантополучателей в этот раз.
+
+🏫 Тем не менее, у вас есть возможность получить образование в Eljas School.
+
+💰 Стандартная ежемесячная плата: 1 700 000 сум.
+
+🌟 Сделайте шаг к светлому будущему вашего ребенка вместе с нами!
+""",
     }
 }
 
