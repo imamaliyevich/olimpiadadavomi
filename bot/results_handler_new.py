@@ -220,6 +220,6 @@ def format_result_message(result_data, maxsus_kod):
     # Agar grant 0% bo'lsa, qo'shimcha xabar qo'shamiz
     if grant_percent == 0:
         no_grant_msg = get_message('uz', 'no_grant')
-        message += f"\n\n{no_grant_msg}"
+        message += f"\n{no_grant_msg}"
     
     return message

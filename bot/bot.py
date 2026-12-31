@@ -1434,14 +1434,14 @@ class OlimpiadaBot:
             reply_markup = InlineKeyboardMarkup(keyboard)
             
             await update.message.reply_text(
-                "━━━━━━━━━━━━━━\n<b>❓ Imtiyozdan foydalanasizmi?</b>",
+                "━━━━━━━━━━━━━━\n<b>❓ Grant imtiyozidan foydalanasizmi?</b>",
                 parse_mode='HTML',
                 reply_markup=reply_markup
             )
         else:
             # Grant = 0%, show encouraging message
             await update.message.reply_text(
-                "━━━━━━━━━━━━━━\n"
+                "━━━━━━━━━━━━━━"
                 "😔 <b>Afsuski, siz grantni qo'lga kiritolmadingiz.</b>\n\n"
                 "Lekin sizning o'qish imkoniyatingiz bor! 💪\n\n"
                 "📞 Biz bilan bog'laning: <b>732002010</b>",
@@ -1546,13 +1546,12 @@ class OlimpiadaBot:
         
         keyboard = [
             [InlineKeyboardButton("1️⃣ Imtiyoz foizi kam", callback_data='reason_low_grant')],
-            [InlineKeyboardButton("2️⃣ 50% bo'lganda o'qimoqchi edim", callback_data='reason_50_percent')],
-            [InlineKeyboardButton("3️⃣ Boshqa sabab", callback_data='reason_other')]
+            [InlineKeyboardButton("2️⃣ Boshqa sabab", callback_data='reason_other')]
         ]
         reply_markup = InlineKeyboardMarkup(keyboard)
         
         await query.edit_message_text(
-            "<b>❓ Nima uchun imtiyozdan foydalanmaysiz?</b>",
+            "<b>❓ Nima uchun grant imtiyozidan foydalanmaysiz?</b>",
             parse_mode='HTML',
             reply_markup=reply_markup
         )
@@ -1565,8 +1564,7 @@ class OlimpiadaBot:
         await query.answer()
         
         reason_map = {
-            'reason_low_grant': 'Imtiyoz foizi kam',
-            'reason_50_percent': '50% bo\'lganda o\'qimoqchi edim',
+            'reason_low_grant': 'Grant imtiyoz foizi kam',
             'reason_other': 'Boshqa sabab'
         }
         
