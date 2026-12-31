@@ -155,6 +155,9 @@ class OlimpiadaBot:
         )
         self.application.add_handler(admin_handler)
         
+        # Admin callback handlers (outside conversation)
+        self.application.add_handler(CallbackQueryHandler(self.handle_admin_callbacks, pattern='^(admin_grant_stats|grant_export_|admin_menu)'))
+        
         # Results check handler
         results_handler = ConversationHandler(
             entry_points=[
@@ -1573,6 +1576,27 @@ class OlimpiadaBot:
         )
         
         return CHECK_RESULT_CODE
+    
+    async def handle_admin_callbacks(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle all admin callback queries outside conversation"""
+        query = update.callback_query
+        action = query.data
+        
+        # Handle grant export callbacks
+        if action.startswith('grant_export_'):
+            await self.admin_export_grant_feedback(update, context)
+        
+        # Handle admin grant statistics
+        elif action == 'admin_grant_stats':
+            await self.admin_grant_statistics(update, context)
+        
+        # Handle admin menu
+        elif action == 'admin_menu':
+            await query.answer()
+            await query.edit_message_text(
+                "👨‍💼 Admin Panel",
+                reply_markup=get_admin_keyboard()
+            )
     
     async def admin_grant_statistics(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Admin: Show grant feedback statistics with grade selection"""
