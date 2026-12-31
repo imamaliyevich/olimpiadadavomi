@@ -170,11 +170,10 @@ def get_admin_keyboard():
             InlineKeyboardButton("📊 So'rovnoma", callback_data='admin_poll')
         ],
         [
-            InlineKeyboardButton("🏆 Natijalarni yuklash", callback_data='admin_upload_results'),
-            InlineKeyboardButton("📈 Sinf statistikasi", callback_data='admin_grade_stats')
+            InlineKeyboardButton("📋 Grant Statistikasi", callback_data='admin_grant_stats')
         ],
         [
-            InlineKeyboardButton("📋 Grant Statistikasi", callback_data='admin_grant_stats')
+            InlineKeyboardButton("🔍 Kod bilan tekshirish", callback_data='admin_check_code')
         ]
     ]
     return InlineKeyboardMarkup(keyboard)

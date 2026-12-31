@@ -21,7 +21,8 @@ from .database import db
 from .keyboards import *
 from .messages import get_message, format_admin_notification, format_statistics
 from .utils import validate_phone, export_to_excel
-from .results_handler import load_results_from_excel, format_result_message, get_grade_statistics
+from .results_handler_new import load_results_from_excel, format_result_message
+
 
 load_dotenv()
 
@@ -50,10 +51,14 @@ def load_results_on_startup():
     global RESULTS_DATA, RESULTS_FILE_PATH
     
     import os
-    from bot.results_handler import load_results_from_excel
+    from bot.results_handler_new import load_results_from_excel
     
-    # Find Excel file with "SINF" in name
-    excel_files = [f for f in os.listdir('.') if f.endswith('.xlsx') and 'SINF' in f.upper() and not f.startswith('~')]
+    # Find Excel file - prioritize "Tayyori - 101 ta grant" file
+    excel_files = [f for f in os.listdir('.') if f.endswith('.xlsx') and 'Tayyori' in f and not f.startswith('~')]
+    
+    if not excel_files:
+        # Fallback to old file if new one not found
+        excel_files = [f for f in os.listdir('.') if f.endswith('.xlsx') and 'SINF' in f.upper() and not f.startswith('~')]
     
     if excel_files:
         excel_file = excel_files[0]  # Take first one
@@ -71,7 +76,7 @@ def load_results_on_startup():
  SCHOOL, PARENT, PHONE, EXTRA_PHONE, CONFIRM, 
  BROADCAST_TITLE, BROADCAST_CONTENT, 
  POLL_QUESTION, POLL_OPTIONS,
- CHECK_RESULT_CODE, GRANT_FEEDBACK, GRANT_REASON, GRANT_CUSTOM_REASON) = range(20)
+ CHECK_RESULT_CODE, GRANT_FEEDBACK, GRANT_REASON, GRANT_CUSTOM_REASON, ADMIN_CHECK_CODE) = range(21)
 
 class OlimpiadaBot:
     def __init__(self):
@@ -149,6 +154,7 @@ class OlimpiadaBot:
                 BROADCAST_CONTENT: [MessageHandler(filters.TEXT & ~filters.COMMAND, self.receive_broadcast_content)],
                 POLL_QUESTION: [MessageHandler(filters.TEXT & ~filters.COMMAND, self.receive_poll_question)],
                 POLL_OPTIONS: [MessageHandler(filters.TEXT & ~filters.COMMAND, self.receive_poll_options)],
+                ADMIN_CHECK_CODE: [MessageHandler(filters.TEXT & ~filters.COMMAND, self.admin_receive_code)],
             },
             fallbacks=[CommandHandler("admin", self.admin_command)],
             allow_reentry=True
@@ -1067,6 +1073,15 @@ class OlimpiadaBot:
             await self.admin_grant_statistics(update, context)
             return ConversationHandler.END
         
+        elif action == 'admin_check_code':
+            await query.edit_message_text(
+                "🔍 <b>KOD BILAN TEKSHIRISH</b>\n\n"
+                "Maxsus kodni kiriting:\n\n"
+                "Masalan: 7305, 3690, 3761",
+                parse_mode='HTML'
+            )
+            return ADMIN_CHECK_CODE
+        
         elif action.startswith('grant_export_'):
             await self.admin_export_grant_feedback(update, context)
             return ConversationHandler.END
@@ -1223,6 +1238,47 @@ class OlimpiadaBot:
             f"📝 Jami: {len(users)}\n\n"
             f"💡 {success_count}/{len(users)} foydalanuvchiga yetkazildi!\n\n"
             f"ℹ️ Natijalarni Telegram'da so'rovnomani bosib ko'rishingiz mumkin."
+        )
+        
+        return ConversationHandler.END
+    
+    async def admin_receive_code(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Admin: Receive and check result code (unlimited)"""
+        global RESULTS_DATA
+        
+        code = update.message.text.strip()
+        
+        # Check if results are loaded
+        if not RESULTS_DATA:
+            await update.message.reply_text(
+                "❌ Natijalar hali yuklanmagan!\n\n"
+                "Iltimos, keyinroq qayta urinib ko'ring.",
+                reply_markup=get_admin_keyboard()
+            )
+            return ConversationHandler.END
+        
+        # Find result by code
+        if code not in RESULTS_DATA:
+            await update.message.reply_text(
+                f"❌ Maxsus kod '{code}' topilmadi.\n\n"
+                "Iltimos, to'g'ri kodni kiriting yoki boshqa kod kiriting:",
+                reply_markup=get_admin_keyboard()
+            )
+            return ADMIN_CHECK_CODE
+        
+        # Get result
+        result_data = RESULTS_DATA[code]
+        message = format_result_message(result_data, code)
+        
+        # Send result message
+        await update.message.reply_text(message, parse_mode='HTML')
+        
+        # Send admin keyboard to continue
+        await update.message.reply_text(
+            "✅ <b>Natija ko'rsatildi</b>\n\n"
+            "Yana kod kiritish uchun 🔍 tugmasini bosing yoki boshqa amal tanlang:",
+            parse_mode='HTML',
+            reply_markup=get_admin_keyboard()
         )
         
         return ConversationHandler.END
