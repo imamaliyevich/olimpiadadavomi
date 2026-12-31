@@ -183,10 +183,11 @@ def format_result_message(result_data, maxsus_kod):
         monthly_payment = MONTHLY_FEE - discount_amount
         
         grant_message = (
-            f"🎉 <b>TABRIKLAYMIZ!</b> 🎉\n\n"
-            f"✨ Siz {int(grant_percent)}% imtiyozga ega bo'ldingiz! ✨\n\n"
-            f"💰 Oylik to'lov: <b>{int(monthly_payment):,}</b> so'm\n\n"
-            f"💵 <b>Farzandingiz har oyda {int(discount_amount):,} so'm pulini tejayapti bu yutgan granti bilan!</b>"
+            f"🎉 <b>TABRIKLAYMIZ! </b> 🎉\n\n"
+            f"✨ Siz {int(grant_percent)}% li GRANT yutib oldingiz! ✨\n\n"
+            f"💰 Standart oylik to'lov: <b>1 700 000</b> so'm\n\n"
+            f"💰 Siz uchun maxsus oylik to'lov: <b>{int(monthly_payment):,}</b> so'm\n\n"
+            f"💵 <b>Farzandingiz o'z bilimi orqali sizga har oy {int(discount_amount):,} so'm tejash imkoniyatini yaratdi! </b>"
         )
     else:
         monthly_payment = MONTHLY_FEE
@@ -194,7 +195,7 @@ def format_result_message(result_data, maxsus_kod):
     
     # Xabarni formatlash
     message = (
-        f"📊 <b>OLIMPIADA NATIJALARI</b>\n"
+        f"📊 <b>ELJAS SCHOOL 101 GRANT TANLOVI NATIJALARI</b>\n"
         f"━━━━━━━━━━━━━━\n\n"
         f"👤 <b>F.I.SH:</b> {fio}\n"
         f"🎓 <b>Sinf:</b> {sinf}\n"
