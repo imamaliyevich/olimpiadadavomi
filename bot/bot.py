@@ -146,6 +146,9 @@ class OlimpiadaBot:
         )
         self.application.add_handler(registration_handler)
         
+        # Admin callback handlers (outside conversation) - MUST BE BEFORE admin_handler
+        self.application.add_handler(CallbackQueryHandler(self.handle_admin_callbacks, pattern='^(admin_grant_stats|grant_export_.*|admin_menu|admin_results_stats|export_results_view)$'))
+        
         # Admin handlers
         admin_handler = ConversationHandler(
             entry_points=[CallbackQueryHandler(self.admin_menu, pattern='^admin_')],
@@ -160,9 +163,6 @@ class OlimpiadaBot:
             allow_reentry=True
         )
         self.application.add_handler(admin_handler)
-        
-        # Admin callback handlers (outside conversation)
-        self.application.add_handler(CallbackQueryHandler(self.handle_admin_callbacks, pattern='^(admin_grant_stats|grant_export_|admin_menu)'))
         
         # Results check handler
         results_handler = ConversationHandler(
@@ -1644,6 +1644,14 @@ class OlimpiadaBot:
         elif action == 'admin_grant_stats':
             await self.admin_grant_statistics(update, context)
         
+        # Handle admin results statistics
+        elif action == 'admin_results_stats':
+            await self.admin_results_statistics(update, context)
+        
+        # Handle export results view
+        elif action == 'export_results_view':
+            await self.admin_export_results_view(update, context)
+        
         # Handle admin menu
         elif action == 'admin_menu':
             await query.answer()
@@ -1694,6 +1702,120 @@ class OlimpiadaBot:
             parse_mode='HTML',
             reply_markup=InlineKeyboardMarkup(keyboard)
         )
+    
+    async def admin_results_statistics(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Admin: Show results viewing statistics"""
+        query = update.callback_query
+        await query.answer()
+        
+        logger.info("Admin results statistics requested")
+        
+        # Get statistics
+        view_stats = db.get_results_view_statistics()
+        feedback_stats = db.get_grant_feedback_summary()
+        
+        logger.info(f"View stats: {view_stats}")
+        logger.info(f"Feedback stats: {feedback_stats}")
+        
+        total_users = view_stats.get('total_users_checked', 0)
+        total_checks = view_stats.get('total_checks', 0)
+        limit_reached = view_stats.get('users_reached_limit', 0)
+        
+        feedback_total = feedback_stats.get('total_feedback', 0)
+        will_use = feedback_stats.get('will_use', 0)
+        wont_use = feedback_stats.get('wont_use', 0)
+        
+        # Calculate percentages
+        will_use_percent = (will_use / feedback_total * 100) if feedback_total > 0 else 0
+        wont_use_percent = (wont_use / feedback_total * 100) if feedback_total > 0 else 0
+        
+        message = (
+            "<b>📈 NATIJALAR STATISTIKASI</b>\n\n"
+            "━━━━━━━━━━━━━━\n"
+            "<b>👥 NATIJANI KO'RGANLAR:</b>\n\n"
+            f"• Jami foydalanuvchilar: <b>{total_users}</b> ta\n"
+            f"• Jami tekshirishlar: <b>{total_checks}</b> marta\n"
+            f"• Limitga yetganlar: <b>{limit_reached}</b> ta\n"
+            f"• O'rtacha tekshirish: <b>{total_checks / total_users if total_users > 0 else 0:.1f}</b> marta\n\n"
+            "━━━━━━━━━━━━━━\n"
+            "<b>💬 GRANT IMTIYOZI JAVOBI:</b>\n\n"
+            f"• Jami javob berganlar: <b>{feedback_total}</b> ta\n"
+            f"• ✅ Foydalanadi: <b>{will_use}</b> ta ({will_use_percent:.1f}%)\n"
+            f"• ❌ Foydalanmaydi: <b>{wont_use}</b> ta ({wont_use_percent:.1f}%)\n\n"
+            "━━━━━━━━━━━━━━\n"
+            "📊 <b>Konversiya:</b> "
+        )
+        
+        # Calculate conversion rate
+        if total_users > 0:
+            conversion = (feedback_total / total_users * 100)
+            message += f"<b>{conversion:.1f}%</b>\n"
+            message += f"({feedback_total} ta foydalanuvchi {total_users} tadan javob berdi)"
+        else:
+            message += "<b>0%</b>"
+        
+        # Add back button
+        from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+        keyboard = [
+            [InlineKeyboardButton("📥 Excel yuklash", callback_data='export_results_view')],
+            [InlineKeyboardButton("🔙 Orqaga", callback_data='admin_menu')]
+        ]
+        
+        await query.edit_message_text(
+            message,
+            parse_mode='HTML',
+            reply_markup=InlineKeyboardMarkup(keyboard)
+        )
+    
+    async def admin_export_results_view(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Admin: Export results view data to Excel"""
+        query = update.callback_query
+        await query.answer()
+        
+        from bot.results_view_export import export_results_view_to_excel
+        import os
+        
+        # Get users who viewed results
+        users_data = db.get_users_who_viewed_results()
+        
+        if not users_data or len(users_data) == 0:
+            await query.answer("❌ Hali hech kim natijani ko'rmagan!", show_alert=True)
+            return
+        
+        try:
+            # Export to Excel
+            file_path = export_results_view_to_excel(users_data)
+            
+            if not file_path:
+                await query.answer("❌ Excel yaratishda xatolik!", show_alert=True)
+                return
+            
+            # Send to all admins
+            for admin_id in ADMIN_IDS:
+                if admin_id > 0:
+                    try:
+                        with open(file_path, 'rb') as file:
+                            await context.bot.send_document(
+                                chat_id=admin_id,
+                                document=file,
+                                filename=os.path.basename(file_path),
+                                caption=f"📊 Natijani ko'rganlar ro'yxati\n\n"
+                                       f"Jami: {len(users_data)} ta foydalanuvchi"
+                            )
+                    except Exception as e:
+                        logger.error(f"Error sending to admin {admin_id}: {e}")
+            
+            # Delete file after sending
+            try:
+                os.remove(file_path)
+            except:
+                pass
+            
+            await query.answer("✅ Excel file yuborildi!", show_alert=False)
+            
+        except Exception as e:
+            logger.error(f"Error exporting results view: {e}")
+            await query.answer(f"❌ Xatolik: {str(e)}", show_alert=True)
     
     async def admin_export_grant_feedback(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Admin: Export grant feedback to Excel"""

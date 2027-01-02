@@ -173,6 +173,9 @@ def get_admin_keyboard():
             InlineKeyboardButton("📋 Grant Statistikasi", callback_data='admin_grant_stats')
         ],
         [
+            InlineKeyboardButton("📈 Natijalar Statistikasi", callback_data='admin_results_stats')
+        ],
+        [
             InlineKeyboardButton("🔍 Kod bilan tekshirish", callback_data='admin_check_code')
         ]
     ]

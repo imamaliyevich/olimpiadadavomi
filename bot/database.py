@@ -296,6 +296,69 @@ class Database:
         
         return [dict(row) for row in result] if result else []
     
+    def get_results_view_statistics(self):
+        """Get statistics of users who viewed results"""
+        query = """
+            SELECT 
+                COUNT(DISTINCT telegram_id) as total_users_checked,
+                SUM(result_check_count) as total_checks,
+                COUNT(DISTINCT CASE WHEN result_check_count >= 3 THEN telegram_id END) as users_reached_limit
+            FROM users
+            WHERE result_check_count > 0
+        """
+        result = self._execute_query(query)
+        
+        if result and len(result) > 0:
+            return dict(result[0])
+        return {
+            'total_users_checked': 0,
+            'total_checks': 0,
+            'users_reached_limit': 0
+        }
+    
+    def get_grant_feedback_summary(self):
+        """Get summary of grant feedback responses"""
+        query = """
+            SELECT 
+                COUNT(*) as total_feedback,
+                SUM(CASE WHEN will_use_grant = TRUE THEN 1 ELSE 0 END) as will_use,
+                SUM(CASE WHEN will_use_grant = FALSE THEN 1 ELSE 0 END) as wont_use
+            FROM grant_feedback
+        """
+        result = self._execute_query(query)
+        
+        if result and len(result) > 0:
+            return dict(result[0])
+        return {
+            'total_feedback': 0,
+            'will_use': 0,
+            'wont_use': 0
+        }
+    
+    def get_users_who_viewed_results(self):
+        """Get list of users who viewed results with their info including grant feedback"""
+        query = """
+            SELECT 
+                u.telegram_id,
+                u.username,
+                u.result_check_count,
+                u.updated_at as last_check_time,
+                r.fullname,
+                r.phone,
+                r.school,
+                gf.maxsus_kod,
+                gf.grant_percent,
+                gf.will_use_grant
+            FROM users u
+            LEFT JOIN registrations r ON u.telegram_id = r.telegram_id
+            LEFT JOIN grant_feedback gf ON u.telegram_id = gf.telegram_id
+            WHERE u.result_check_count > 0
+            ORDER BY u.result_check_count DESC, u.updated_at DESC
+        """
+        result = self._execute_query(query)
+        
+        return [dict(row) for row in result] if result else []
+    
     def __del__(self):
         """Close connection on cleanup"""
         if self._conn and not self._conn.closed:
